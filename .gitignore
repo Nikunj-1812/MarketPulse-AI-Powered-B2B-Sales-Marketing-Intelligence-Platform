@@ -1,0 +1,89 @@
+
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!.env.sample
+!**/.env.example
+!**/.env.sample
+
+# Uploads
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Linter cache
+.eslintcache
+
+# Build files
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Cache
+.cache/
+.vite/
+.turbo/
+.parcel-cache/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Markdown files
+*.md
+**/*.md
+
+# Keep important markdown files
+!README.md
+!CHANGELOG.md
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Testing
+.nyc_output/
+playwright-report/
+test-results/
+
+# Deployment
+.vercel/
+.netlify/
+
+# Miscellaneous
+*.swp
+*.swo
+*.orig
+*.rej

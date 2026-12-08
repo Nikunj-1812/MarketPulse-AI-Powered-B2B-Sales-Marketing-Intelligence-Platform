@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Light Mode Palette Tokens (from Monochrome Graphite Design System) */
+  --color-primary: #141414;
+  --color-primary-hover: #2e2e2e;
+  --color-primary-contrast: #ffffff;
+  --color-primary-soft: #ededed;
+  --color-navy: #141414;
+  --color-secondary: #525252;
+  --color-app-bg: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ebebeb;
+  --color-border: #e5e5e5;
+  --color-ink: #141414;
+  --color-ink-muted: #737373;
+
+  /* Sidebar tokens (Obsidian panel across both modes) */
+  --color-sidebar-bg: #141414;
+  --color-sidebar-surface: #242424;
+  --color-sidebar-border: #303030;
+  --color-sidebar-text: #f5f5f5;
+  --color-sidebar-muted: #a3a3a3;
+
+  /* Semantic feedback tokens */
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-warning: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-info: #525252;
+  --color-info-bg: #ededed;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Dark Mode Palette Overrides */
+html.dark {
+  --color-primary: #f5f5f5;
+  --color-primary-hover: #d4d4d4;
+  --color-primary-contrast: #101010;
+  --color-primary-soft: #242424;
+  --color-navy: #f5f5f5;
+  --color-secondary: #a3a3a3;
+  --color-app-bg: #101010;
+  --color-surface: #191919;
+  --color-surface-muted: #242424;
+  --color-border: #303030;
+  --color-ink: #f5f5f5;
+  --color-ink-muted: #a3a3a3;
+
+  --color-sidebar-bg: #141414;
+  --color-sidebar-surface: #242424;
+  --color-sidebar-border: #303030;
+  --color-sidebar-text: #f5f5f5;
+  --color-sidebar-muted: #a3a3a3;
+
+  --color-success: #4ade80;
+  --color-success-bg: #14261c;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #262012;
+  --color-danger: #f87171;
+  --color-danger-bg: #291616;
+  --color-info: #a3a3a3;
+  --color-info-bg: #242424;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-app-bg);
+    overflow-x: clip;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
