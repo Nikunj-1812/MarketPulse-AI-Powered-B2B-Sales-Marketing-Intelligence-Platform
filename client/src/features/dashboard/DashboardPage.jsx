@@ -35,7 +35,7 @@ import {
 } from '@/lib/formatters';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useTheme } from '@/app/providers/ThemeProvider';
-import { IntentBadge, CampaignStatusBadge } from '@/components/ui/Badges';
+import { CampaignStatusBadge } from '@/components/ui/Badges';
 import { Button } from '@/components/ui/Button';
 import { Card, StatCard } from '@/components/ui/Card';
 import {
@@ -43,7 +43,7 @@ import {
   ErrorState,
   PageHeader,
 } from '@/components/ui/FeedbackStates';
-import { Input, Select } from '@/components/ui/FormControls';
+import { Select } from '@/components/ui/FormControls';
 import {
   ChartSkeleton,
   KpiGridSkeleton,
@@ -54,6 +54,7 @@ import {
   HighIntentBarChart,
   IndustryDonutChart,
 } from './components/DashboardCharts';
+import { DateRangePicker } from './components/DateRangePicker';
 
 const RANGE_OPTIONS = [
   { value: 'all', label: 'All Time' },
@@ -70,9 +71,10 @@ export function DashboardPage() {
   const tickFill = isDark ? '#A3A3A3' : '#737373';
   const primaryTickFill = isDark ? '#F5F5F5' : '#141414';
   const [range, setRange] = useState('all');
+  const [prevRange, setPrevRange] = useState('all');
   const [customDates, setCustomDates] = useState({ startDate: '', endDate: '' });
   const [appliedCustom, setAppliedCustom] = useState(null);
-  const [dateError, setDateError] = useState('');
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
 
   // Interactive legend visibility state
@@ -129,30 +131,31 @@ export function DashboardPage() {
   }, [range, appliedCustom, refreshTick]);
 
   const handleRangeChange = (nextRange) => {
-    setDateError('');
-    setRange(nextRange);
     if (nextRange !== 'custom') {
+      setPrevRange(nextRange);
+      setRange(nextRange);
+      setDatePickerOpen(false);
       setAppliedCustom(null);
       setState((prev) => ({ ...prev, loading: true, error: null }));
+    } else {
+      setPrevRange(range !== 'custom' ? range : prevRange);
+      setRange('custom');
+      setDatePickerOpen(true);
     }
   };
 
-  const handleApplyCustom = (e) => {
-    e.preventDefault();
-    if (!customDates.startDate || !customDates.endDate) {
-      setDateError('Select both start and end dates.');
-      return;
-    }
-    if (
-      new Date(customDates.endDate).getTime() <
-      new Date(customDates.startDate).getTime()
-    ) {
-      setDateError('End date must be on or after start date.');
-      return;
-    }
-    setDateError('');
+  const handleApplyCustom = ({ startDate, endDate }) => {
+    setCustomDates({ startDate, endDate });
+    setDatePickerOpen(false);
     setState((prev) => ({ ...prev, loading: true, error: null }));
-    setAppliedCustom({ ...customDates });
+    setAppliedCustom({ startDate, endDate });
+  };
+
+  const handleCancelCustom = () => {
+    setDatePickerOpen(false);
+    if (!appliedCustom) {
+      setRange(prevRange);
+    }
   };
 
   const handleRefresh = () => {
@@ -199,10 +202,7 @@ export function DashboardPage() {
 
       {/* Date Range Filter Bar */}
       <Card className="p-4">
-        <form
-          onSubmit={handleApplyCustom}
-          className="flex flex-wrap items-center justify-between gap-3"
-        >
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary">
               <Calendar className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -222,38 +222,18 @@ export function DashboardPage() {
             </Select>
 
             {range === 'custom' ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  type="date"
-                  aria-label="Custom start date"
-                  value={customDates.startDate}
-                  onChange={(e) =>
-                    setCustomDates((p) => ({ ...p, startDate: e.target.value }))
-                  }
-                  className="w-38"
-                />
-                <span className="text-xs text-ink-muted">to</span>
-                <Input
-                  type="date"
-                  aria-label="Custom end date"
-                  value={customDates.endDate}
-                  onChange={(e) =>
-                    setCustomDates((p) => ({ ...p, endDate: e.target.value }))
-                  }
-                  className="w-38"
-                />
-                <Button type="submit" size="sm">
-                  Apply Range
-                </Button>
-              </div>
+              <DateRangePicker
+                startDate={customDates.startDate}
+                endDate={customDates.endDate}
+                open={datePickerOpen}
+                onOpenChange={setDatePickerOpen}
+                onApply={handleApplyCustom}
+                onCancel={handleCancelCustom}
+              />
             ) : null}
           </div>
 
-          {dateError ? (
-            <p role="alert" className="text-xs font-medium text-danger">
-              {dateError}
-            </p>
-          ) : state.data?.dateRange?.startDate ? (
+          {state.data?.dateRange?.startDate ? (
             <span className="text-xs text-ink-muted tabular-nums">
               Window: {formatDateTime(state.data.dateRange.startDate)} –{' '}
               {formatDateTime(state.data.dateRange.endDate)}
@@ -263,7 +243,7 @@ export function DashboardPage() {
               Showing all persisted records
             </span>
           )}
-        </form>
+        </div>
       </Card>
 
       {state.error ? (
@@ -356,8 +336,8 @@ export function DashboardPage() {
       {!state.loading && charts ? (
         <>
           {/* Row 1: Leads by Status & Monthly Lead Generation */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-5">
+          <div className="grid items-stretch gap-6 lg:grid-cols-2">
+            <Card className="flex h-full flex-col p-5">
               <div className="mb-4">
                 <h2 className="text-base font-semibold text-navy">
                   1. Leads by Pipeline Status
@@ -436,7 +416,7 @@ export function DashboardPage() {
               )}
             </Card>
 
-            <Card className="p-5">
+            <Card className="flex h-full flex-col p-5">
               <div className="mb-4">
                 <h2 className="text-base font-semibold text-navy">
                   2. Monthly Lead Generation
@@ -519,8 +499,8 @@ export function DashboardPage() {
           </div>
 
           {/* Row 2: Companies by Industry & High-Intent Companies */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-5">
+          <div className="grid items-stretch gap-6 lg:grid-cols-2">
+            <Card className="flex h-full flex-col p-5">
               <div className="mb-4">
                 <h2 className="text-base font-semibold text-navy">
                   3. Companies by Industry Segment
@@ -535,12 +515,14 @@ export function DashboardPage() {
                   description="Widen the date range or add target companies."
                 />
               ) : (
-                <IndustryDonutChart data={charts.companiesByIndustry} />
+                <div className="flex flex-1 flex-col justify-center">
+                  <IndustryDonutChart data={charts.companiesByIndustry} />
+                </div>
               )}
             </Card>
 
-            <Card className="p-5">
-              <div className="mb-4 flex items-center justify-between gap-2">
+            <Card className="flex h-full flex-col p-5">
+              <div className="mb-4 flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-navy">
                     4. High-Intent &amp; Prioritized Companies
@@ -551,7 +533,7 @@ export function DashboardPage() {
                 </div>
                 <Link
                   to="/companies"
-                  className="text-xs font-semibold text-primary hover:underline"
+                  className="shrink-0 text-xs font-semibold text-primary hover:underline"
                 >
                   View all accounts
                 </Link>
@@ -563,42 +545,22 @@ export function DashboardPage() {
                   description="Widen the date range or add website engagement."
                 />
               ) : (
-                <div className="space-y-3">
+                <div className="flex flex-1 flex-col justify-center">
                   <HighIntentBarChart
                     data={charts.highIntentCompanies}
                     gridStroke={gridStroke}
                     tickFill={tickFill}
                     primaryTickFill={primaryTickFill}
                   />
-
-                  <ul className="divide-y divide-border border-t border-border pt-2">
-                    {charts.highIntentCompanies.slice(0, 3).map((comp) => (
-                      <li
-                        key={comp._id}
-                        className="flex items-center justify-between py-2 text-xs"
-                      >
-                        <Link
-                          to={`/companies/${comp._id}`}
-                          className="font-medium text-navy hover:text-primary hover:underline"
-                        >
-                          {comp.name}
-                        </Link>
-                        <IntentBadge
-                          score={comp.intentScore}
-                          level={comp.intentLevel}
-                        />
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               )}
             </Card>
           </div>
 
           {/* Row 3: Campaign Performance & Sales Representative Performance */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="p-5">
-              <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="grid items-stretch gap-6 lg:grid-cols-2">
+            <Card className="flex h-full flex-col p-5">
+              <div className="mb-4 flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-navy">
                     5. Marketing Campaign Performance
@@ -610,7 +572,7 @@ export function DashboardPage() {
                 {user?.role !== ROLES.SALES_REP ? (
                   <Link
                     to="/campaigns"
-                    className="text-xs font-semibold text-primary hover:underline"
+                    className="shrink-0 text-xs font-semibold text-primary hover:underline"
                   >
                     Manage campaigns
                   </Link>
@@ -623,16 +585,16 @@ export function DashboardPage() {
                   description="Create an ABM campaign or select a wider date window."
                 />
               ) : (
-                <>
+                <div className="flex flex-1 flex-col">
                   <div
-                    className="h-56 w-full"
+                    className="h-64 w-full pb-2"
                     role="img"
                     aria-label="Grouped bar chart of campaign performance"
                   >
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={charts.campaignPerformance}
-                        margin={{ top: 10, right: 12, left: -12, bottom: 8 }}
+                        margin={{ top: 10, right: 12, left: -12, bottom: 16 }}
                       >
                         <CartesianGrid
                           vertical={false}
@@ -665,7 +627,11 @@ export function DashboardPage() {
                           }
                         />
                         <Legend
-                          wrapperStyle={{ fontSize: '12px', cursor: 'pointer', paddingTop: '6px' }}
+                          wrapperStyle={{
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            paddingTop: '14px',
+                          }}
                           onClick={(e) => toggleSeries('camp', e.dataKey)}
                         />
                         <Bar
@@ -696,36 +662,40 @@ export function DashboardPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="mt-3 space-y-1.5 border-t border-border pt-2">
-                    {charts.campaignPerformance.slice(0, 3).map((c) => (
-                      <div
-                        key={c.campaignId}
-                        className="flex items-center justify-between text-xs"
-                      >
-                        <span className="truncate font-medium text-ink">
-                          {c.name}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-ink-muted tabular-nums">
-                            {c.conversionRate}% conv.
+                  <div className="mt-auto border-t border-border pt-4">
+                    <div className="space-y-2.5">
+                      {charts.campaignPerformance.slice(0, 3).map((c) => (
+                        <div
+                          key={c.campaignId}
+                          className="flex items-center justify-between gap-3 rounded-lg bg-surface-muted/40 px-3 py-2 text-xs"
+                        >
+                          <span className="min-w-0 truncate font-medium text-ink">
+                            {c.name}
                           </span>
-                          <CampaignStatusBadge status={c.status} />
+                          <div className="flex shrink-0 items-center gap-2.5">
+                            <span className="text-ink-muted tabular-nums">
+                              {c.conversionRate}% conv.
+                            </span>
+                            <CampaignStatusBadge status={c.status} />
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </>
+                </div>
               )}
             </Card>
 
-            <Card className="p-5">
-              <div className="mb-4">
-                <h2 className="text-base font-semibold text-navy">
-                  6. Sales Representative Performance
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  Assigned opportunities, conversions, and open pipeline by representative
-                </p>
+            <Card className="flex h-full flex-col p-5">
+              <div className="mb-4 flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-navy">
+                    6. Sales Representative Performance
+                  </h2>
+                  <p className="text-xs text-ink-muted">
+                    Assigned opportunities, conversions, and open pipeline by representative
+                  </p>
+                </div>
               </div>
 
               {charts.salesRepPerformance.length === 0 ? (
@@ -734,16 +704,16 @@ export function DashboardPage() {
                   description="Assign leads to sales representatives to measure performance."
                 />
               ) : (
-                <>
+                <div className="flex flex-1 flex-col">
                   <div
-                    className="h-56 w-full"
+                    className="h-64 w-full pb-2"
                     role="img"
                     aria-label="Bar chart of sales representative lead conversions"
                   >
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={charts.salesRepPerformance}
-                        margin={{ top: 10, right: 12, left: -12, bottom: 8 }}
+                        margin={{ top: 10, right: 12, left: -12, bottom: 16 }}
                       >
                         <CartesianGrid
                           vertical={false}
@@ -773,7 +743,11 @@ export function DashboardPage() {
                           }
                         />
                         <Legend
-                          wrapperStyle={{ fontSize: '12px', cursor: 'pointer', paddingTop: '6px' }}
+                          wrapperStyle={{
+                            fontSize: '12px',
+                            cursor: 'pointer',
+                            paddingTop: '14px',
+                          }}
                           onClick={(e) => toggleSeries('rep', e.dataKey)}
                         />
                         <Bar
@@ -796,18 +770,18 @@ export function DashboardPage() {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="mt-3 overflow-x-auto border-t border-border pt-2">
+                  <div className="mt-auto overflow-x-auto border-t border-border pt-4">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="text-ink-muted">
-                          <th className="py-1 font-medium">Representative</th>
-                          <th className="py-1 text-right font-medium">
+                          <th className="py-1.5 pr-3 font-medium">Representative</th>
+                          <th className="px-2 py-1.5 text-right font-medium">
                             Conv. Rate
                           </th>
-                          <th className="py-1 text-right font-medium">
+                          <th className="px-2 py-1.5 text-right font-medium">
                             Open Pipeline
                           </th>
-                          <th className="py-1 text-right font-medium">
+                          <th className="py-1.5 pl-2 text-right font-medium">
                             Closed Won
                           </th>
                         </tr>
@@ -815,16 +789,16 @@ export function DashboardPage() {
                       <tbody className="divide-y divide-border">
                         {charts.salesRepPerformance.map((rep) => (
                           <tr key={rep.repId}>
-                            <td className="py-1.5 font-medium text-navy">
+                            <td className="py-2 pr-3 font-medium text-navy whitespace-nowrap">
                               {rep.name}
                             </td>
-                            <td className="py-1.5 text-right tabular-nums">
+                            <td className="px-2 py-2 text-right tabular-nums">
                               {rep.conversionRate}%
                             </td>
-                            <td className="py-1.5 text-right tabular-nums">
+                            <td className="px-2 py-2 text-right tabular-nums">
                               {formatCompactINR(rep.pipelineValue)}
                             </td>
-                            <td className="py-1.5 text-right font-medium text-success tabular-nums">
+                            <td className="py-2 pl-2 text-right font-medium text-success tabular-nums">
                               {formatCompactINR(rep.wonValue)}
                             </td>
                           </tr>
@@ -832,7 +806,7 @@ export function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                </>
+                </div>
               )}
             </Card>
           </div>

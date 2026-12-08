@@ -11,9 +11,9 @@ import {
 import { toDateTimeLocalValue } from '@/lib/formatters';
 import { Button } from '@/components/ui/Button';
 import {
+  ControlledSelect,
   FormField,
   Input,
-  Select,
   Textarea,
 } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
@@ -45,6 +45,7 @@ export function TaskFormModal({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -147,61 +148,61 @@ export function TaskFormModal({
           </FormField>
 
           <FormField id="tsk-priority" label="Priority" required>
-            <Select id="tsk-priority" {...register('priority')}>
+            <ControlledSelect id="tsk-priority" control={control} name="priority">
               {TASK_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
                   {p}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="tsk-status" label="Workflow Status" required>
-            <Select id="tsk-status" {...register('status')}>
+            <ControlledSelect id="tsk-status" control={control} name="status">
               {TASK_WORKFLOW_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           {canAssignOthers ? (
             <FormField id="tsk-assignee" label="Assignee" required>
-              <Select id="tsk-assignee" {...register('assignedTo')}>
+              <ControlledSelect id="tsk-assignee" control={control} name="assignedTo">
                 {salesUsers.map((u) => (
                   <option key={u._id} value={u._id}>
                     {u.name} ({u.role})
                   </option>
                 ))}
-              </Select>
+              </ControlledSelect>
             </FormField>
           ) : null}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="tsk-company" label="Related Company">
-            <Select id="tsk-company" {...register('companyId')}>
+            <ControlledSelect id="tsk-company" control={control} name="companyId">
               <option value="">None</option>
               {companies.map((c) => (
                 <option key={c._id} value={c._id}>
                   {c.name}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField id="tsk-lead" label="Related Lead">
-            <Select id="tsk-lead" {...register('leadId')}>
+            <ControlledSelect id="tsk-lead" control={control} name="leadId">
               <option value="">None</option>
               {leads.map((l) => (
                 <option key={l._id} value={l._id}>
                   {l.title}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
         </div>
 

@@ -8,9 +8,9 @@ import { CAMPAIGN_STATUSES, COMPANY_SIZES } from '@/lib/constants';
 import { toDateInputValue } from '@/lib/formatters';
 import { Button } from '@/components/ui/Button';
 import {
+  ControlledSelect,
   FormField,
   Input,
-  Select,
   Textarea,
 } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
@@ -297,13 +297,13 @@ export function CampaignFormModal({
           </FormField>
 
           <FormField id="cmp-status" label="Status" required>
-            <Select id="cmp-status" {...register('status')}>
+            <ControlledSelect id="cmp-status" control={control} name="status">
               {CAMPAIGN_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
         </div>
 

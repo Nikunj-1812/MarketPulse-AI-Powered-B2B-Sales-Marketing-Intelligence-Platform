@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { KeyRound, Loader2 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useToast } from '@/app/providers/ToastProvider';
 import { DEMO_ACCOUNTS } from '@/lib/constants';
@@ -11,27 +11,27 @@ import { Input } from '@/components/ui/FormControls';
 import { Card } from '@/components/ui/Card';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { DemoCredentialsModal } from './DemoCredentialsModal';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid work email address'),
   password: z.string().min(1, 'Password is required'),
 });
 
-const SHORT_ROLE_LABEL = {
-  Admin: 'Admin Role',
-  'Sales Manager': 'Sales Manager',
-  'Sales Representative': 'Sales Rep',
-  'Marketing Manager': 'Marketing Mgr',
-};
-
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+
   const [serverError, setServerError] = useState('');
-  const [quickLoadingRole, setQuickLoadingRole] = useState('');
   const [showForgotNote, setShowForgotNote] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [selectedDemoRole, setSelectedDemoRole] = useState('');
+  const [demoLoadingRole, setDemoLoadingRole] = useState('');
+
+  const showDemoAccess =
+    import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 
   const {
     register,
@@ -48,7 +48,6 @@ export function LoginPage() {
   }
 
   const fromPath = location.state?.from?.pathname || '/dashboard';
-  const busy = isSubmitting || Boolean(quickLoadingRole);
 
   const onSubmit = async (values) => {
     setServerError('');
@@ -63,15 +62,27 @@ export function LoginPage() {
     }
   };
 
-  const handleQuickSignIn = async (account) => {
+  const handleSelectDemoAccount = async (account) => {
+    setSelectedDemoRole(account.role);
     setValue('email', account.email, { shouldValidate: true });
     setValue('password', account.password, { shouldValidate: true });
     setServerError('');
-    setQuickLoadingRole(account.role);
+    setDemoLoadingRole(account.role);
     try {
-      await onSubmit({ email: account.email, password: account.password });
+      const user = await login({
+        email: account.email,
+        password: account.password,
+      });
+      setDemoModalOpen(false);
+      if (user?.name) {
+        toast.success(`Welcome back, ${user.name}`, `Signed in as ${user.role}`);
+        navigate(fromPath, { replace: true });
+      }
+    } catch (err) {
+      setDemoModalOpen(false);
+      setServerError(err.message || 'Demo sign-in failed. Check your server connection.');
     } finally {
-      setQuickLoadingRole('');
+      setDemoLoadingRole('');
     }
   };
 
@@ -81,7 +92,7 @@ export function LoginPage() {
         <ThemeToggle showLabel />
       </div>
 
-      <Card className="w-full max-w-[460px] rounded-2xl border-border bg-surface p-7 shadow-lg sm:p-9">
+      <Card className="w-full max-w-[440px] rounded-2xl border-border bg-surface p-7 shadow-lg sm:p-9">
         {/* Centered brand badge & heading */}
         <div className="flex flex-col items-center text-center">
           <BrandLogo size="lg" />
@@ -93,66 +104,20 @@ export function LoginPage() {
           </p>
         </div>
 
-        {/* Bounded 1-click quick demo access container */}
-        <div className="mt-6 rounded-xl border border-border bg-surface p-4">
-          <div className="flex items-center gap-2 text-navy">
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <h2 className="text-[11px] font-bold tracking-wide uppercase">
-              Quick Demo Access (1-Click)
-            </h2>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {DEMO_ACCOUNTS.map((acc) => {
-              const isRoleLoading = quickLoadingRole === acc.role;
-              return (
-                <button
-                  key={acc.role}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleQuickSignIn(acc)}
-                  aria-label={`${acc.role} 1-click demo login`}
-                  className="inline-flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-contrast transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span className="truncate">
-                    {SHORT_ROLE_LABEL[acc.role] || acc.role}
-                  </span>
-                  {isRoleLoading ? (
-                    <Loader2
-                      className="h-3.5 w-3.5 shrink-0 animate-spin"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <ArrowRight
-                      className="h-3.5 w-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Horizontal divider */}
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-[11px] font-medium tracking-wider text-ink-muted uppercase">
-            Or Sign In With Email
-          </span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
-
         {serverError ? (
           <div
             role="alert"
-            className="mb-4 rounded-lg border border-red-200 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger"
+            className="mt-5 rounded-lg border border-red-200 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger dark:border-red-900/60"
           >
             {serverError}
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+          className="mt-7 space-y-4"
+        >
           <div className="space-y-1.5">
             <label
               htmlFor="login-email"
@@ -164,7 +129,7 @@ export function LoginPage() {
               id="login-email"
               type="email"
               autoComplete="email"
-              placeholder="admin@marketpulse.example.com"
+              placeholder="name@company.com"
               className="h-11 rounded-lg px-3.5"
               error={errors.email?.message}
               {...register('email')}
@@ -187,7 +152,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowForgotNote((v) => !v)}
-                className="cursor-pointer text-xs font-medium text-navy underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="cursor-pointer text-xs font-medium text-navy underline underline-offset-2 hover:text-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
               >
                 Forgot password?
               </button>
@@ -218,26 +183,56 @@ export function LoginPage() {
 
           <button
             type="submit"
-            disabled={busy}
-            className="mt-1 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-contrast shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isSubmitting}
+            className="mt-1 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-contrast shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting && !quickLoadingRole ? (
+            {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : null}
             <span>Sign In to Dashboard</span>
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-ink-muted">
+        {/* Minimal Demo Access trigger button below main login form */}
+        {showDemoAccess ? (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setDemoModalOpen(true)}
+              className="group inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#303030] bg-[#242424] px-4 text-xs font-medium text-[#F5F5F5] shadow-2xs transition-all duration-150 hover:border-[#525252] hover:bg-[#141414] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#737373]"
+            >
+              <KeyRound
+                className="h-3.5 w-3.5 text-[#A3A3A3] transition-colors group-hover:text-[#F5F5F5]"
+                aria-hidden="true"
+              />
+              <span>Demo Access</span>
+            </button>
+          </div>
+        ) : null}
+
+        <p className="mt-5 text-center text-xs text-ink-muted">
           Don&apos;t have an account?{' '}
           <Link
             to="/register"
-            className="font-semibold text-navy underline underline-offset-2 hover:text-primary"
+            className="font-semibold text-navy underline underline-offset-2 hover:text-[#22C55E]"
           >
             Sign up here
           </Link>
         </p>
       </Card>
+
+      {showDemoAccess ? (
+        <DemoCredentialsModal
+          open={demoModalOpen}
+          onClose={() => {
+            if (!demoLoadingRole) setDemoModalOpen(false);
+          }}
+          accounts={DEMO_ACCOUNTS}
+          selectedRole={selectedDemoRole}
+          loadingRole={demoLoadingRole}
+          onSelectAccount={handleSelectDemoAccount}
+        />
+      ) : null}
     </div>
   );
 }

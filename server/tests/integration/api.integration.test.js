@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +8,7 @@ import { io as createSocketClient } from 'socket.io-client';
 
 process.env.NODE_ENV = 'test';
 
+const { env } = await import('../../src/config/env.js');
 const { createApp } = await import('../../src/app.js');
 const { connectDatabase, disconnectDatabase } = await import(
   '../../src/database/connect.js'
@@ -845,5 +848,47 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     });
     assert.equal(compBulkArch.status, 200);
     assert.equal(compBulkArch.json.data.archivedCount, 1);
+  });
+
+  it('18. Multer file upload validates RBAC roles, rejects disallowed MIME/extensions, and stores valid CSV', async () => {
+    const csvForm = new FormData();
+    csvForm.append('file', new Blob(['company,score\nRajputana,85\n'], { type: 'text/csv' }), 'accounts.csv');
+
+    // Sales Rep is forbidden (403)
+    const repRes = await fetch(`${baseUrl}/files/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokens.rep1}` },
+      body: csvForm,
+    });
+    assert.equal(repRes.status, 403);
+
+    // Unsupported file type rejected (400)
+    const badForm = new FormData();
+    badForm.append('file', new Blob(['bad'], { type: 'application/x-msdownload' }), 'malware.exe');
+    const badRes = await fetch(`${baseUrl}/files/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokens.marketing}` },
+      body: badForm,
+    });
+    assert.equal(badRes.status, 400);
+
+    // Marketing Manager valid CSV upload succeeds (201)
+    const validForm = new FormData();
+    validForm.append('file', new Blob(['company,score\nRajputana,85\n'], { type: 'text/csv' }), 'accounts.csv');
+    const okRes = await fetch(`${baseUrl}/files/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokens.marketing}` },
+      body: validForm,
+    });
+    const okJson = await okRes.json();
+    assert.equal(okRes.status, 201);
+    assert.equal(okJson.data.originalName, 'accounts.csv');
+    assert.equal(okJson.data.mimeType, 'text/csv');
+
+    // Clean up test upload artifact
+    const uploadedPath = path.resolve(env.serverRoot, env.UPLOAD_DIR, okJson.data.filename);
+    if (fs.existsSync(uploadedPath)) {
+      fs.unlinkSync(uploadedPath);
+    }
   });
 });

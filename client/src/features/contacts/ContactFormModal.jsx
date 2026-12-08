@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
-import { FormField, Input, Select } from '@/components/ui/FormControls';
+import { ControlledSelect, FormField, Input } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
 
 const contactFormSchema = z.object({
@@ -26,6 +26,7 @@ export function ContactFormModal({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -111,10 +112,11 @@ export function ContactFormModal({
           required
           error={errors.companyId?.message}
         >
-          <Select
+          <ControlledSelect
             id="ct-company"
+            control={control}
+            name="companyId"
             error={errors.companyId?.message}
-            {...register('companyId')}
           >
             <option value="">Select company...</option>
             {companies.map((c) => (
@@ -122,7 +124,7 @@ export function ContactFormModal({
                 {c.name}
               </option>
             ))}
-          </Select>
+          </ControlledSelect>
         </FormField>
 
         <FormField

@@ -24,14 +24,25 @@ import {
 } from '@/components/tables/DataTableControls';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
+import { Select } from '@/components/ui/FormControls';
+import { AppTopbar } from '@/components/layout/AppTopbar';
+import { CompaniesPage } from '@/features/companies/CompaniesPage';
 
 const mockUseAuth = vi.fn();
 const mockUseRealtime = vi.fn(() => ({
   unreadCount: 3,
   connected: true,
   recentNotifications: [],
+  setUnreadCount: vi.fn(),
+  setRecentNotifications: vi.fn(),
+  syncNotifications: vi.fn(),
 }));
 const mockGetDashboard = vi.fn();
+const mockMarkRead = vi.fn();
+const mockMarkAllRead = vi.fn();
+const mockCompaniesList = vi.fn();
+const mockUsersList = vi.fn();
 
 vi.mock('@/app/providers/AuthProvider', () => ({
   useAuth: () => mockUseAuth(),
@@ -44,6 +55,22 @@ vi.mock('@/app/providers/SocketProvider', () => ({
 vi.mock('@/services/operations.api', () => ({
   analyticsApi: {
     getDashboard: (...args) => mockGetDashboard(...args),
+  },
+  notificationsApi: {
+    markRead: (...args) => mockMarkRead(...args),
+    markAllRead: (...args) => mockMarkAllRead(...args),
+  },
+}));
+
+vi.mock('@/services/companies.api', () => ({
+  companiesApi: {
+    list: (...args) => mockCompaniesList(...args),
+  },
+}));
+
+vi.mock('@/services/users.api', () => ({
+  usersApi: {
+    list: (...args) => mockUsersList(...args),
   },
 }));
 
@@ -81,14 +108,45 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
       await screen.findByText(/enter a valid work email address/i)
     ).toBeInTheDocument();
 
-    // Click Admin 1-click demo button and check forgot-password helper notice
-    await user.click(screen.getByRole('button', { name: /admin/i }));
+    // Demo accounts are hidden initially until clicking Demo Access button
+    expect(screen.queryByText('admin@marketpulse.example.com')).not.toBeInTheDocument();
+
+    const demoBtn = screen.getByRole('button', { name: /demo access/i });
+    await user.click(demoBtn);
+
+    expect(screen.getByRole('dialog', { name: /demo credentials/i })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(
+      screen.getByText('Select an account below to sign in directly to MarketPulse.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Aarav Mehta')).toBeInTheDocument();
+    expect(screen.getByText('Neha Kapoor')).toBeInTheDocument();
+    expect(screen.getByText('Rohan Desai')).toBeInTheDocument();
+    expect(screen.getByText('Kavya Iyer')).toBeInTheDocument();
+
+    // Pressing Escape closes modal and restores body overflow
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /demo credentials/i })).not.toBeInTheDocument();
+    expect(document.body.style.overflow).not.toBe('hidden');
+
+    // Reopen, close with X button, then reopen and select Admin account
+    await user.click(demoBtn);
+    await user.click(screen.getByRole('button', { name: /close demo credentials modal/i }));
+    expect(screen.queryByRole('dialog', { name: /demo credentials/i })).not.toBeInTheDocument();
+
+    await user.click(demoBtn);
+    await user.click(screen.getByRole('button', { name: /aarav mehta/i }));
+
+    // Populates email + password, closes modal, and immediately logs in (1-click)
+    expect(screen.queryByRole('dialog', { name: /demo credentials/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toHaveValue(
       'admin@marketpulse.example.com'
     );
+    expect(screen.getByLabelText(/password/i)).toHaveValue('Demo@12345');
+    expect(loginFn).toHaveBeenCalledTimes(1);
     expect(loginFn).toHaveBeenCalledWith({
       email: 'admin@marketpulse.example.com',
-      password: expect.any(String),
+      password: 'Demo@12345',
     });
 
     await user.click(screen.getByRole('button', { name: /forgot password/i }));
@@ -137,6 +195,7 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
 
     expect(screen.getByText('Campaigns')).toBeInTheDocument();
     expect(screen.getByText('User Management')).toBeInTheDocument();
+    expect(screen.queryByText('Notifications')).not.toBeInTheDocument();
   });
 
   it('communicates intent and workflow statuses via explicit text labels, never color alone', () => {
@@ -289,6 +348,7 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
     };
 
     mockGetDashboard
+      .mockResolvedValue(samplePayload)
       .mockRejectedValueOnce(new Error('Database timeout'))
       .mockResolvedValueOnce(samplePayload)
       .mockResolvedValueOnce({
@@ -311,11 +371,21 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
     expect(await screen.findByText(/database timeout/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /retry/i }));
 
-    expect(await screen.findByText('Rajputana Jewellers')).toBeInTheDocument();
-    expect(screen.getByText('33.3%')).toBeInTheDocument();
+    expect(await screen.findByText('33.3%')).toBeInTheDocument();
+    expect(screen.getByText('Jewellery Manufacturing')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view all accounts/i })).toBeInTheDocument();
+    expect(screen.queryByText('85 · High Intent')).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText(/select analytics date range/i), '7d');
+    await user.click(screen.getByRole('combobox', { name: /select analytics date range/i }));
+    await user.click(screen.getByRole('option', { name: /last 7 days/i }));
     expect(mockGetDashboard).toHaveBeenLastCalledWith({ range: '7d' });
+
+    // Selecting Custom Date Range opens styled DateRangePicker with Start/End/Cancel/Apply
+    await user.click(screen.getByRole('combobox', { name: /select analytics date range/i }));
+    await user.click(screen.getByRole('option', { name: /custom date range/i }));
+    expect(screen.getByRole('dialog', { name: /custom date range picker/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByRole('dialog', { name: /custom date range picker/i })).not.toBeInTheDocument();
   });
 
   it('toggles Light and Dark theme classes and persists selection in localStorage', async () => {
@@ -387,5 +457,181 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
     expect(insights.totalLeads.badge.label).toBe('+50% MoM');
     expect(insights.highIntentAccounts.badge.label).toBe('40% of total');
     expect(insights.revenuePipeline.badge.label).toBe('40% won share');
+  });
+
+  it('toggles header NotificationDropdown, closes on outside click, and marks single/all notifications read', async () => {
+    const user = userEvent.setup();
+    const setUnreadCount = vi.fn();
+    const setRecentNotifications = vi.fn();
+    const syncNotifications = vi.fn();
+
+    mockMarkRead.mockResolvedValue({ data: { unreadCount: 1 } });
+    mockMarkAllRead.mockResolvedValue({ data: { unreadCount: 0 } });
+
+    mockUseRealtime.mockReturnValue({
+      unreadCount: 2,
+      connected: true,
+      recentNotifications: [
+        {
+          _id: 'n1',
+          title: 'High Intent Alert',
+          message: 'Rajputana Jewellers reached 85 intent score.',
+          isRead: false,
+          createdAt: '2026-12-08T10:00:00.000Z',
+        },
+        {
+          _id: 'n2',
+          title: 'Lead Assigned',
+          message: 'New ERP lead assigned to you.',
+          isRead: false,
+          createdAt: '2026-12-08T09:00:00.000Z',
+        },
+      ],
+      setUnreadCount,
+      setRecentNotifications,
+      syncNotifications,
+    });
+
+    render(
+      <div>
+        <div data-testid="outside-area">Outside</div>
+        <ToastProvider>
+          <MemoryRouter>
+            <NotificationDropdown />
+          </MemoryRouter>
+        </ToastProvider>
+      </div>
+    );
+
+    const bellBtn = screen.getByRole('button', { name: /notifications \(2 unread\)/i });
+    expect(screen.getByTestId('unread-badge')).toHaveTextContent('2');
+
+    // Open dropdown
+    await user.click(bellBtn);
+    expect(syncNotifications).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: /notifications panel/i })).toBeInTheDocument();
+    expect(screen.getByText('High Intent Alert')).toBeInTheDocument();
+
+    // Mark single notification read
+    const markSingleBtns = screen.getAllByRole('button', { name: /^mark as read$/i });
+    await user.click(markSingleBtns[0]);
+    expect(mockMarkRead).toHaveBeenCalledWith('n1');
+    expect(setUnreadCount).toHaveBeenCalledWith(1);
+
+    // Mark all read
+    await user.click(screen.getByRole('button', { name: /mark all as read/i }));
+    expect(mockMarkAllRead).toHaveBeenCalledTimes(1);
+    expect(setUnreadCount).toHaveBeenCalledWith(0);
+
+    // Clicking outside closes panel
+    await user.click(screen.getByTestId('outside-area'));
+    expect(screen.queryByRole('dialog', { name: /notifications panel/i })).not.toBeInTheDocument();
+
+    // Clicking bell toggles open then closed again
+    await user.click(bellBtn);
+    expect(screen.getByRole('dialog', { name: /notifications panel/i })).toBeInTheDocument();
+    await user.click(bellBtn);
+    expect(screen.queryByRole('dialog', { name: /notifications panel/i })).not.toBeInTheDocument();
+  });
+
+  it('supports keyboard navigation, disabled options, outside-click close in CustomSelect and AppTopbar Account Menu', async () => {
+    const user = userEvent.setup();
+    const handleSelect = vi.fn();
+    const logoutFn = vi.fn();
+
+    mockUseAuth.mockReturnValue({
+      user: { _id: 'u1', name: 'Aarav Mehta', email: 'aarav@mp.com', role: 'Admin' },
+      logout: logoutFn,
+    });
+
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <div>
+            <div data-testid="select-outside">Outside</div>
+            <AppTopbar onOpenMobileMenu={vi.fn()} />
+            <Select aria-label="Stage selector" value="New" onChange={handleSelect}>
+              <option value="New">New</option>
+              <option value="Qualified">Qualified</option>
+              <option value="Locked" disabled>
+                Locked Stage
+              </option>
+            </Select>
+          </div>
+        </MemoryRouter>
+      </ToastProvider>
+    );
+
+    const trigger = screen.getByRole('combobox', { name: /stage selector/i });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /locked stage/i })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+
+    // Move down to Qualified and select via Enter
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(handleSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ target: expect.objectContaining({ value: 'Qualified' }) })
+    );
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    // Open again & close with Escape
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    // Open AppTopbar Account Menu & click Sign Out
+    await user.click(screen.getByRole('button', { name: /account menu/i }));
+    expect(screen.getByRole('menu', { name: /profile and account actions/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: /sign out/i }));
+    expect(logoutFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders all CompaniesPage filters in a single horizontal row and updates query filters', async () => {
+    const user = userEvent.setup();
+    mockUseAuth.mockReturnValue({
+      user: { _id: 'u1', name: 'Aarav Mehta', role: 'Admin' },
+    });
+    mockUsersList.mockResolvedValue({ data: { items: [] } });
+    mockCompaniesList.mockResolvedValue({
+      data: {
+        items: [],
+        filters: {
+          industries: ['Jewellery Manufacturing', 'Jewellery Retail'],
+          locations: ['Mumbai, India', 'Jaipur, India'],
+        },
+      },
+      meta: { pagination: { page: 1, totalPages: 1, totalItems: 0 } },
+    });
+
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/companies']}>
+          <CompaniesPage />
+        </MemoryRouter>
+      </ToastProvider>
+    );
+
+    const searchInput = await screen.findByPlaceholderText('Search company, city...');
+    const toolbar = searchInput.closest('div').parentElement;
+    expect(toolbar.className).toContain('flex-nowrap');
+
+    expect(screen.getByRole('combobox', { name: /filter by industry/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /filter by location/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /filter by company size/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /filter by status/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /filter by intent level/i })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /sort companies/i })).toBeInTheDocument();
+
+    // Selecting Intent filter triggers backend API call with intentLevel='High'
+    await user.click(screen.getByRole('combobox', { name: /filter by intent level/i }));
+    await user.click(screen.getByRole('option', { name: /high intent/i }));
+    expect(mockCompaniesList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ intentLevel: 'High', page: 1 })
+    );
   });
 });

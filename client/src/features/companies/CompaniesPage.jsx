@@ -277,8 +277,8 @@ export function CompaniesPage() {
         }
       />
 
-      <Card className="p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <Card className="p-3.5">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5">
           <SearchInput
             value={search}
             onChange={(v) => {
@@ -286,13 +286,14 @@ export function CompaniesPage() {
               setFilters((p) => ({ ...p, page: 1 }));
             }}
             placeholder="Search company, city..."
-            className="sm:col-span-2"
+            className="min-w-[180px] flex-[1.5]"
           />
 
           <Select
             aria-label="Filter by industry"
             value={filters.industry}
             onChange={(e) => updateFilter('industry', e.target.value)}
+            className="w-[122px] shrink-0"
           >
             <option value="">All Industries</option>
             {state.filterOptions.industries.map((ind) => (
@@ -306,6 +307,7 @@ export function CompaniesPage() {
             aria-label="Filter by location"
             value={filters.location}
             onChange={(e) => updateFilter('location', e.target.value)}
+            className="w-[120px] shrink-0"
           >
             <option value="">All Locations</option>
             {state.filterOptions.locations.map((loc) => (
@@ -319,6 +321,7 @@ export function CompaniesPage() {
             aria-label="Filter by company size"
             value={filters.size}
             onChange={(e) => updateFilter('size', e.target.value)}
+            className="w-[104px] shrink-0"
           >
             <option value="">All Sizes</option>
             {COMPANY_SIZES.map((s) => (
@@ -332,6 +335,7 @@ export function CompaniesPage() {
             aria-label="Filter by status"
             value={filters.status}
             onChange={(e) => updateFilter('status', e.target.value)}
+            className="w-[112px] shrink-0"
           >
             <option value="">All Statuses</option>
             {COMPANY_STATUSES.map((st) => (
@@ -340,52 +344,54 @@ export function CompaniesPage() {
               </option>
             ))}
           </Select>
-        </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              aria-label="Filter by intent level"
-              value={filters.intentLevel}
-              onChange={(e) => updateFilter('intentLevel', e.target.value)}
-              className="w-40"
-            >
-              <option value="">All Intent Levels</option>
-              {INTENT_LEVELS.map((lvl) => (
-                <option key={lvl} value={lvl}>
-                  {lvl} Intent
-                </option>
-              ))}
-            </Select>
+          <Select
+            aria-label="Filter by intent level"
+            value={filters.intentLevel}
+            onChange={(e) => updateFilter('intentLevel', e.target.value)}
+            className="w-[126px] shrink-0"
+          >
+            <option value="">All Intent</option>
+            {INTENT_LEVELS.map((lvl) => (
+              <option key={lvl} value={lvl}>
+                {lvl} Intent
+              </option>
+            ))}
+          </Select>
 
-            <Select
-              aria-label="Sort companies"
-              value={`${filters.sortBy}:${filters.sortOrder}`}
-              onChange={(e) => {
-                const [sortBy, sortOrder] = e.target.value.split(':');
-                setState((prev) => ({ ...prev, loading: true }));
-                setFilters((prev) => ({
-                  ...prev,
-                  sortBy,
-                  sortOrder,
-                  page: 1,
-                }));
-              }}
-              className="w-52"
-            >
-              <option value="intentScore:desc">Sort: Intent Score (High → Low)</option>
-              <option value="intentScore:asc">Sort: Intent Score (Low → High)</option>
-              <option value="annualRevenue:desc">Sort: Revenue (High → Low)</option>
-              <option value="annualRevenue:asc">Sort: Revenue (Low → High)</option>
-              <option value="createdAt:desc">Sort: Newest Added</option>
-              <option value="name:asc">Sort: Name (A → Z)</option>
-            </Select>
-          </div>
+          <Select
+            aria-label="Sort companies"
+            value={`${filters.sortBy}:${filters.sortOrder}`}
+            onChange={(e) => {
+              const [sortBy, sortOrder] = e.target.value.split(':');
+              setState((prev) => ({ ...prev, loading: true }));
+              setFilters((prev) => ({
+                ...prev,
+                sortBy,
+                sortOrder,
+                page: 1,
+              }));
+            }}
+            className="w-[154px] shrink-0"
+          >
+            <option value="intentScore:desc">Sort: Intent (High → Low)</option>
+            <option value="intentScore:asc">Sort: Intent (Low → High)</option>
+            <option value="annualRevenue:desc">Sort: Revenue (High → Low)</option>
+            <option value="annualRevenue:asc">Sort: Revenue (Low → High)</option>
+            <option value="createdAt:desc">Sort: Newest Added</option>
+            <option value="name:asc">Sort: Name (A → Z)</option>
+          </Select>
 
           {hasActiveFilters ? (
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-9 shrink-0 px-2.5"
+              title="Reset all filters"
+            >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset Filters
+              <span>Reset</span>
             </Button>
           ) : null}
         </div>

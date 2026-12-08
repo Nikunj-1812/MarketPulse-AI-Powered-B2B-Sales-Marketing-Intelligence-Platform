@@ -30,6 +30,7 @@ const envSchema = z.object({
     .min(16, 'JWT_SECRET must be at least 16 characters long'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   COOKIE_NAME: z.string().default('mp_access_token'),
+  CROSS_SITE_COOKIES: z.enum(['true', 'false']).optional().default('false'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(8).max(15).default(12),
   CLIENT_URL: z.string().default('http://localhost:5173'),
   DEMO_SITE_URL: z.string().default('http://localhost:5174'),

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import { checkDatabaseHealth } from './database/connect.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
@@ -16,6 +17,9 @@ import { createApiRouter } from './routes/index.js';
 export function createApp() {
   const app = express();
 
+  if (env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+  }
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors(corsOptions));

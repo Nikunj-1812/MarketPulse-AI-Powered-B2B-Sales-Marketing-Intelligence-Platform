@@ -1,8 +1,10 @@
 import { forwardRef } from 'react';
+import { useController } from 'react-hook-form';
 import { cn } from '@/lib/cn';
+import { CustomSelect } from './CustomSelect';
 
 const baseControlClasses =
-  'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-70';
+  'w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus-visible:border-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/30 disabled:cursor-not-allowed disabled:bg-surface-muted disabled:opacity-70';
 
 export const Input = forwardRef(function Input(
   { className = '', error, ...props },
@@ -23,26 +25,21 @@ export const Input = forwardRef(function Input(
   );
 });
 
-export const Select = forwardRef(function Select(
-  { className = '', error, children, ...props },
-  ref
-) {
+export const Select = CustomSelect;
+
+export function ControlledSelect({ control, name, rules, ...selectProps }) {
+  const { field, fieldState } = useController({ name, control, rules });
   return (
-    <select
-      ref={ref}
-      aria-invalid={Boolean(error)}
-      className={cn(
-        baseControlClasses,
-        'h-9 pr-8',
-        error ? 'border-danger focus-visible:border-danger focus-visible:ring-danger/25' : '',
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </select>
+    <CustomSelect
+      {...selectProps}
+      name={field.name}
+      value={field.value ?? ''}
+      onChange={(e) => field.onChange(e.target.value)}
+      onBlur={field.onBlur}
+      error={selectProps.error ?? fieldState.error?.message}
+    />
   );
-});
+}
 
 export const Textarea = forwardRef(function Textarea(
   { className = '', error, rows = 3, ...props },

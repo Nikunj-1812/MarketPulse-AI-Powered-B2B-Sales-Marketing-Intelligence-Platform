@@ -46,6 +46,8 @@ pnpm-debug.log*
 # Keep important markdown files
 !README.md
 !CHANGELOG.md
+!AUDIT_REPORT.md
+!docs/**/*.md
 
 # IDE
 .vscode/

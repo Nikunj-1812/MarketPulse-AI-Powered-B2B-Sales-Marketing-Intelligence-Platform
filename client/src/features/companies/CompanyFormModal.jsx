@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { COMPANY_SIZES, COMPANY_STATUSES } from '@/lib/constants';
 import { Button } from '@/components/ui/Button';
-import { FormField, Input, Select } from '@/components/ui/FormControls';
+import { ControlledSelect, FormField, Input } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
 
 const companyFormSchema = z.object({
@@ -29,6 +29,7 @@ export function CompanyFormModal({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -183,34 +184,34 @@ export function CompanyFormModal({
 
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField id="comp-size" label="Company Size" required>
-            <Select id="comp-size" {...register('size')}>
+            <ControlledSelect id="comp-size" control={control} name="size">
               {COMPANY_SIZES.map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField id="comp-status" label="Account Status" required>
-            <Select id="comp-status" {...register('status')}>
+            <ControlledSelect id="comp-status" control={control} name="status">
               {COMPANY_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField id="comp-owner" label="Account Owner">
-            <Select id="comp-owner" {...register('assignedTo')}>
+            <ControlledSelect id="comp-owner" control={control} name="assignedTo">
               <option value="">Unassigned</option>
               {salesUsers.map((u) => (
                 <option key={u._id} value={u._id}>
                   {u.name} ({u.role === 'Sales Representative' ? 'Rep' : u.role})
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
         </div>
 

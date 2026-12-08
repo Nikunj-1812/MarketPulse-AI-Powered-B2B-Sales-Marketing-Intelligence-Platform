@@ -372,9 +372,10 @@ export function LeadsPage() {
         >
           <Select
             aria-label="Bulk update stage"
+            size="sm"
             value={bulkStatus}
             onChange={(e) => setBulkStatus(e.target.value)}
-            className="h-8 w-40 text-xs"
+            className="w-40"
           >
             <option value="">Set Stage...</option>
             {LEAD_STATUSES.map((st) => (
@@ -387,9 +388,10 @@ export function LeadsPage() {
           {canAssignAndDelete ? (
             <Select
               aria-label="Bulk assign representative"
+              size="sm"
               value={bulkAssignee}
               onChange={(e) => setBulkAssignee(e.target.value)}
-              className="h-8 w-48 text-xs"
+              className="w-48"
             >
               <option value="">Assign Rep...</option>
               {salesUsers.map((u) => (
@@ -513,20 +515,21 @@ export function LeadsPage() {
                       {isColVisible('status') ? (
                         <td className="px-4 py-3">
                           {canWrite ? (
-                            <select
+                            <Select
+                              size="sm"
                               aria-label={`Change stage for ${lead.title}`}
                               value={lead.status}
                               onChange={(e) =>
                                 handleQuickStageChange(lead, e.target.value)
                               }
-                              className="h-8 rounded-md border border-border bg-surface px-2 text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              className="w-36"
                             >
                               {LEAD_STATUSES.map((st) => (
                                 <option key={st} value={st}>
                                   {st}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           ) : (
                             <LeadStatusBadge status={lead.status} />
                           )}

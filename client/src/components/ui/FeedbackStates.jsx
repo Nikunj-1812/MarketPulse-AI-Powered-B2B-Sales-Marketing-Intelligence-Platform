@@ -88,7 +88,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search...', classN
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-9 w-full rounded-lg border border-border bg-surface pr-8 pl-9 text-sm text-ink placeholder:text-ink-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+        className="h-9 w-full rounded-[10px] border border-border bg-surface pr-8 pl-9 text-sm text-ink placeholder:text-ink-muted transition-colors focus-visible:border-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/30"
       />
       {value ? (
         <button

@@ -9,6 +9,10 @@ import {
 import { redactSensitiveData } from '../../src/shared/logger/logger.js';
 import { buildLimiter } from '../../src/middleware/rateLimiter.js';
 import { resolveAnalyticsDateWindow } from '../../src/modules/analytics/analytics.validation.js';
+import {
+  getAuthCookieOptions,
+  getClearCookieOptions,
+} from '../../src/config/cookies.js';
 
 describe('Backend Security, Sanitization, Logging & Reliability Unit Tests', () => {
   it('strips NoSQL operator keys ($) and dotted prototype/path keys recursively', () => {
@@ -130,5 +134,21 @@ describe('Backend Security, Sanitization, Logging & Reliability Unit Tests', () 
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+
+  it('configures SameSite=Lax by default and SameSite=None + Secure when cross-site production cookies are enabled', () => {
+    const devOpts = getAuthCookieOptions({ nodeEnv: 'development', crossSite: false });
+    assert.equal(devOpts.httpOnly, true);
+    assert.equal(devOpts.secure, false);
+    assert.equal(devOpts.sameSite, 'lax');
+
+    const crossSiteProd = getAuthCookieOptions({ nodeEnv: 'production', crossSite: true });
+    assert.equal(crossSiteProd.httpOnly, true);
+    assert.equal(crossSiteProd.secure, true);
+    assert.equal(crossSiteProd.sameSite, 'none');
+
+    const clearOpts = getClearCookieOptions({ nodeEnv: 'production', crossSite: true });
+    assert.equal(clearOpts.secure, true);
+    assert.equal(clearOpts.sameSite, 'none');
   });
 });

@@ -20,7 +20,7 @@ import {
   SearchInput,
   TableSkeleton,
 } from '@/components/ui/FeedbackStates';
-import { FormField, Input, Select } from '@/components/ui/FormControls';
+import { ControlledSelect, FormField, Input, Select } from '@/components/ui/FormControls';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 
 const createUserFormSchema = z.object({
@@ -389,20 +389,20 @@ export function UsersPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="usr-role" label="Assigned Role" required>
-              <Select id="usr-role" {...form.register('role')}>
+              <ControlledSelect id="usr-role" control={form.control} name="role">
                 {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {r}
                   </option>
                 ))}
-              </Select>
+              </ControlledSelect>
             </FormField>
 
             <FormField id="usr-status" label="Account Status" required>
-              <Select id="usr-status" {...form.register('status')}>
+              <ControlledSelect id="usr-status" control={form.control} name="status">
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
-              </Select>
+              </ControlledSelect>
             </FormField>
           </div>
 

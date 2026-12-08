@@ -7,9 +7,9 @@ import { LEAD_SOURCES, LEAD_STATUSES, ROLES } from '@/lib/constants';
 import { toDateInputValue } from '@/lib/formatters';
 import { Button } from '@/components/ui/Button';
 import {
+  ControlledSelect,
   FormField,
   Input,
-  Select,
   Textarea,
 } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
@@ -142,11 +142,12 @@ export function LeadFormModal({
             required
             error={errors.companyId?.message}
           >
-            <Select
+            <ControlledSelect
               id="ld-company"
+              control={control}
+              name="companyId"
               disabled={Boolean(initialData)}
               error={errors.companyId?.message}
-              {...register('companyId')}
             >
               <option value="">Select company...</option>
               {companies.map((c) => (
@@ -154,40 +155,40 @@ export function LeadFormModal({
                   {c.name}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField id="ld-contact" label="Primary Contact">
-            <Select id="ld-contact" {...register('contactId')}>
+            <ControlledSelect id="ld-contact" control={control} name="contactId">
               <option value="">None selected</option>
               {companyContacts.map((ct) => (
                 <option key={ct._id} value={ct._id}>
                   {ct.firstName} {ct.lastName} ({ct.designation})
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <FormField id="ld-status" label="Pipeline Stage" required>
-            <Select id="ld-status" {...register('status')}>
+            <ControlledSelect id="ld-status" control={control} name="status">
               {LEAD_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField id="ld-source" label="Lead Source" required>
-            <Select id="ld-source" {...register('source')}>
+            <ControlledSelect id="ld-source" control={control} name="source">
               {LEAD_SOURCES.map((src) => (
                 <option key={src} value={src}>
                   {src}
                 </option>
               ))}
-            </Select>
+            </ControlledSelect>
           </FormField>
 
           <FormField
@@ -210,14 +211,14 @@ export function LeadFormModal({
         <div className="grid gap-4 sm:grid-cols-2">
           {canAssignOthers ? (
             <FormField id="ld-assignee" label="Assigned Representative">
-              <Select id="ld-assignee" {...register('assignedTo')}>
+              <ControlledSelect id="ld-assignee" control={control} name="assignedTo">
                 <option value="">Unassigned</option>
                 {salesUsers.map((u) => (
                   <option key={u._id} value={u._id}>
                     {u.name} ({u.role})
                   </option>
                 ))}
-              </Select>
+              </ControlledSelect>
             </FormField>
           ) : null}
 
