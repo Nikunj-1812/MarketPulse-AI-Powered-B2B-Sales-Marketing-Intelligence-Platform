@@ -32,6 +32,16 @@ export function createApp() {
   app.use(sanitizeInputMiddleware);
   app.use(csrfProtectionMiddleware);
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      success: true,
+      service: 'marketpulse-api',
+      status: 'running',
+      health: '/health',
+      apiBase: '/api',
+    });
+  });
+
   app.get('/health', async (_req, res) => {
     const database = await checkDatabaseHealth();
     const healthy = database.state === 'connected';
