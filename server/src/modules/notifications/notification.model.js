@@ -6,6 +6,19 @@ export const NOTIFICATION_TYPES = Object.freeze([
   'TASK_DUE_SOON',
   'LEAD_STATUS_CHANGED',
   'CAMPAIGN_TARGET_REACHED',
+  'REGISTRATION_SUBMITTED',
+  'REGISTRATION_APPROVED',
+  'REGISTRATION_REJECTED',
+  'ACCOUNT_ACTIVATED',
+  'INVITATION_SENT',
+  'ROLE_CHANGED',
+  'TEAM_ASSIGNED',
+  'ACCOUNT_SUSPENDED',
+  'ACCOUNT_REACTIVATED',
+  'PASSWORD_CHANGED',
+  'PASSWORD_RESET_REQUESTED',
+  'SESSION_REVOKED',
+  'DEMO_ACCESS_REQUEST',
 ]);
 
 const notificationSchema = new mongoose.Schema(
@@ -34,7 +47,7 @@ const notificationSchema = new mongoose.Schema(
     },
     relatedEntityType: {
       type: String,
-      enum: ['Company', 'Lead', 'Task', 'Campaign', null],
+      enum: ['Company', 'Lead', 'Task', 'Campaign', 'User', 'Team', 'DemoAccessRequest', null],
       default: null,
     },
     relatedEntityId: {

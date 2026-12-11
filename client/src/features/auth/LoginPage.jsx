@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { KeyRound, Loader2, Send } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useToast } from '@/app/providers/ToastProvider';
 import { DEMO_ACCOUNTS } from '@/lib/constants';
@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/Card';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { DemoCredentialsModal } from './DemoCredentialsModal';
+import { DemoRequestModal } from './DemoRequestModal';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid work email address'),
@@ -25,8 +26,8 @@ export function LoginPage() {
   const location = useLocation();
 
   const [serverError, setServerError] = useState('');
-  const [showForgotNote, setShowForgotNote] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoRequestOpen, setDemoRequestOpen] = useState(false);
   const [selectedDemoRole, setSelectedDemoRole] = useState('');
   const [demoLoadingRole, setDemoLoadingRole] = useState('');
 
@@ -148,13 +149,12 @@ export function LoginPage() {
               >
                 Password
               </label>
-              <button
-                type="button"
-                onClick={() => setShowForgotNote((v) => !v)}
-                className="cursor-pointer text-xs font-medium text-navy underline underline-offset-2 hover:text-[#22C55E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
+              <Link
+                to="/forgot-password"
+                className="cursor-pointer text-xs font-medium text-navy underline underline-offset-2 hover:text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               >
                 Forgot password?
-              </button>
+              </Link>
             </div>
             <Input
               id="login-password"
@@ -168,14 +168,6 @@ export function LoginPage() {
             {errors.password?.message ? (
               <p role="alert" className="text-xs font-medium text-danger">
                 {errors.password.message}
-              </p>
-            ) : null}
-            {showForgotNote ? (
-              <p
-                role="status"
-                className="rounded-lg border border-border bg-surface-muted px-3 py-2 text-[11px] text-secondary"
-              >
-                Password resets are handled by your MarketPulse Administrator under User Management.
               </p>
             ) : null}
           </div>
@@ -192,9 +184,9 @@ export function LoginPage() {
           </button>
         </form>
 
-        {/* Minimal Demo Access trigger button below main login form */}
-        {showDemoAccess ? (
-          <div className="mt-5 flex justify-center">
+        {/* Minimal Demo Access trigger & Guided Demo Request buttons below main login form */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          {showDemoAccess ? (
             <button
               type="button"
               onClick={() => setDemoModalOpen(true)}
@@ -206,8 +198,17 @@ export function LoginPage() {
               />
               <span>Demo Access</span>
             </button>
-          </div>
-        ) : null}
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => setDemoRequestOpen(true)}
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-xs font-medium text-ink shadow-2xs transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+          >
+            <Send className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
+            <span>Request Demo</span>
+          </button>
+        </div>
 
         <p className="mt-5 text-center text-xs text-ink-muted">
           Don&apos;t have an account?{' '}
@@ -232,6 +233,10 @@ export function LoginPage() {
           onSelectAccount={handleSelectDemoAccount}
         />
       ) : null}
+      <DemoRequestModal
+        open={demoRequestOpen}
+        onClose={() => setDemoRequestOpen(false)}
+      />
     </div>
   );
 }

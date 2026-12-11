@@ -42,6 +42,8 @@ const envSchema = z.object({
   TASK_DUE_SOON_HOURS: z.coerce.number().positive().default(24),
   UPLOAD_DIR: z.string().default('uploads'),
   MAX_FILE_SIZE_MB: z.coerce.number().positive().default(5),
+  DEMO_REQUEST_ADMIN_EMAIL: z.string().trim().optional().default(''),
+  DEMO_REQUEST_ADMIN_USERNAME: z.string().trim().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

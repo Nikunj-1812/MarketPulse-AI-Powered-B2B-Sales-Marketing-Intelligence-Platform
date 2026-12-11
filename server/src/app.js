@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -21,7 +22,8 @@ export function createApp() {
     app.set('trust proxy', 1);
   }
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use('/uploads', express.static(path.resolve(env.serverRoot, env.UPLOAD_DIR)));
   app.use(cors(corsOptions));
   app.use(requestIdMiddleware);
   app.use(requestLoggerMiddleware);

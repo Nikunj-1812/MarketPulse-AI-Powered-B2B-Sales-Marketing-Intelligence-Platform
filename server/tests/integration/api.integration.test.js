@@ -89,7 +89,7 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     assert.equal(json.database.state, 'connected');
   });
 
-  it('2. Registration validates input, hashes password, sets HttpOnly cookie, and blocks privilege escalation', async () => {
+  it('2. Registration enters Pending Approval, hashes password, blocks privilege escalation & immediate login', async () => {
     // Invalid password rejected
     const badReg = await apiRequest('/auth/register', {
       method: 'POST',
@@ -97,23 +97,38 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     });
     assert.equal(badReg.status, 400);
 
-    // Attempted Admin role escalation must still create a Sales Representative
+    // Attempted Admin role & Active status escalation must still create Pending Approval Sales Rep without token
     const regRep1 = await apiRequest('/auth/register', {
       method: 'POST',
       body: {
         name: 'Rep One',
         email: 'rep1@test.example.com',
         password: 'Password123',
+        companyName: 'Zaveri Jewels',
+        jobTitle: 'Senior AE',
+        department: 'Enterprise Sales',
         role: 'Admin',
+        status: 'Active',
+        isAdmin: true,
       },
     });
     assert.equal(regRep1.status, 201);
+    assert.equal(regRep1.json.data.pendingApproval, true);
     assert.equal(regRep1.json.data.user.role, 'Sales Representative');
+    assert.equal(regRep1.json.data.user.status, 'Pending Approval');
+    assert.equal(regRep1.json.data.accessToken, undefined);
     assert.equal(regRep1.json.data.user.passwordHash, undefined);
-    assert.match(regRep1.setCookie, /HttpOnly/i);
+    assert.equal(regRep1.setCookie, '');
 
-    tokens.rep1 = regRep1.json.data.accessToken;
     users.rep1 = regRep1.json.data.user;
+
+    // Login while Pending Approval must be blocked with 403 ACCOUNT_PENDING_APPROVAL
+    const pendingLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'rep1@test.example.com', password: 'Password123' },
+    });
+    assert.equal(pendingLogin.status, 403);
+    assert.equal(pendingLogin.json.error.code, 'ACCOUNT_PENDING_APPROVAL');
 
     // Verify bcrypt hash in DB (not plaintext)
     const rawUser = await User.findById(users.rep1._id).select('+passwordHash').lean();
@@ -121,8 +136,8 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     assert.match(rawUser.passwordHash, /^\$2[aby]\$/);
   });
 
-  it('3. Admin setup, user management, login validation, and disabled-account enforcement', async () => {
-    // Seed an Admin directly via Register + DB role promotion to bootstrap Admin API tests
+  it('3. Admin approval, activation, user management, login validation, and disabled-account enforcement', async () => {
+    // Seed an Admin directly via Register + DB activation to bootstrap Admin API tests
     const regAdmin = await apiRequest('/auth/register', {
       method: 'POST',
       body: {
@@ -131,7 +146,11 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
         password: 'Password123',
       },
     });
-    await User.findByIdAndUpdate(regAdmin.json.data.user._id, { role: 'Admin' });
+    await User.findByIdAndUpdate(regAdmin.json.data.user._id, {
+      role: 'Admin',
+      status: 'Active',
+      emailVerified: true,
+    });
 
     // Wrong password rejected with 401
     const badLogin = await apiRequest('/auth/login', {
@@ -147,8 +166,43 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     });
     assert.equal(adminLogin.status, 200);
     assert.equal(adminLogin.json.data.user.role, 'Admin');
+    assert.match(adminLogin.setCookie, /HttpOnly/i);
     tokens.admin = adminLogin.json.data.accessToken;
     users.admin = adminLogin.json.data.user;
+
+    // Admin approves Rep One -> generates one-time activation token
+    const approveRep1 = await apiRequest(`/users/${users.rep1._id}/approve`, {
+      method: 'POST',
+      token: tokens.admin,
+      body: { role: 'Sales Representative', department: 'Enterprise Sales' },
+    });
+    assert.equal(approveRep1.status, 200);
+    assert.equal(approveRep1.json.data.user.status, 'Approved – Awaiting Activation');
+    const actToken = approveRep1.json.data.manualActivationToken;
+    assert.ok(actToken);
+
+    // Activate Rep One and verify token cannot be reused
+    const actRes = await apiRequest('/auth/activate', {
+      method: 'POST',
+      body: { token: actToken },
+    });
+    assert.equal(actRes.status, 200);
+    assert.equal(actRes.json.data.user.status, 'Active');
+
+    const reuseRes = await apiRequest('/auth/activate', {
+      method: 'POST',
+      body: { token: actToken },
+    });
+    assert.equal(reuseRes.status, 400);
+
+    // Now Rep One can log in
+    const rep1Login = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'rep1@test.example.com', password: 'Password123' },
+    });
+    assert.equal(rep1Login.status, 200);
+    tokens.rep1 = rep1Login.json.data.accessToken;
+    users.rep1 = rep1Login.json.data.user;
 
     // Admin creates Sales Manager, Rep 2, and Marketing Manager via POST /api/users
     const smRes = await apiRequest('/users', {
@@ -890,5 +944,288 @@ describe('MarketPulse Backend API, RBAC, Intent, Socket.IO & Analytics Integrati
     if (fs.existsSync(uploadedPath)) {
       fs.unlinkSync(uploadedPath);
     }
+  });
+
+  it('19. Rejects non-admin approval/rejection, blocks rejected login, and allows Admin restore', async () => {
+    const regApplicant = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Applicant Test',
+        email: 'applicant@test.example.com',
+        password: 'Password123',
+        companyName: 'Jaipur Gem House',
+      },
+    });
+    assert.equal(regApplicant.status, 201);
+    const appId = regApplicant.json.data.user._id;
+
+    // Non-admin (Sales Manager & Rep) cannot approve or reject
+    const smApprove = await apiRequest(`/users/${appId}/approve`, {
+      method: 'POST',
+      token: tokens.salesManager,
+      body: { role: 'Sales Representative' },
+    });
+    assert.equal(smApprove.status, 403);
+
+    const repReject = await apiRequest(`/users/${appId}/reject`, {
+      method: 'POST',
+      token: tokens.rep1,
+      body: { reason: 'Not permitted' },
+    });
+    assert.equal(repReject.status, 403);
+
+    // Admin rejects with reason
+    const rejectRes = await apiRequest(`/users/${appId}/reject`, {
+      method: 'POST',
+      token: tokens.admin,
+      body: { reason: 'Unverified corporate domain' },
+    });
+    assert.equal(rejectRes.status, 200);
+    assert.equal(rejectRes.json.data.user.status, 'Rejected');
+
+    // Rejected user cannot login
+    const rejLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'applicant@test.example.com', password: 'Password123' },
+    });
+    assert.equal(rejLogin.status, 403);
+    assert.equal(rejLogin.json.error.code, 'ACCOUNT_REJECTED');
+
+    // Admin restores rejected application to Pending Approval
+    const restoreRes = await apiRequest(`/users/${appId}/restore`, {
+      method: 'POST',
+      token: tokens.admin,
+    });
+    assert.equal(restoreRes.status, 200);
+    assert.equal(restoreRes.json.data.user.status, 'Pending Approval');
+  });
+
+  it('20. Teams hierarchy, self-manager / circular-manager guards, and suspension/reactivation', async () => {
+    // Create Team
+    const teamRes = await apiRequest('/teams', {
+      method: 'POST',
+      token: tokens.admin,
+      body: {
+        name: 'West India Enterprise',
+        department: 'Sales',
+        managerId: users.salesManager._id,
+        members: [users.rep1._id],
+      },
+    });
+    assert.equal(teamRes.status, 201);
+    assert.equal(teamRes.json.data.team.name, 'West India Enterprise');
+
+    // Self-manager blocked
+    const selfMgr = await apiRequest(`/users/${users.rep1._id}`, {
+      method: 'PATCH',
+      token: tokens.admin,
+      body: { managerId: users.rep1._id },
+    });
+    assert.equal(selfMgr.status, 400);
+    assert.equal(selfMgr.json.error.code, 'SELF_MANAGER_BLOCKED');
+
+    // Circular manager blocked (make salesManager report to rep1 while rep1 reports to salesManager)
+    const circularMgr = await apiRequest(`/users/${users.salesManager._id}`, {
+      method: 'PATCH',
+      token: tokens.admin,
+      body: { managerId: users.rep1._id },
+    });
+    assert.equal(circularMgr.status, 400);
+    assert.equal(circularMgr.json.error.code, 'CIRCULAR_MANAGER_HIERARCHY');
+
+    // Create a dedicated user to test Suspend & Reactivate
+    const suspUserRes = await apiRequest('/users', {
+      method: 'POST',
+      token: tokens.admin,
+      body: {
+        name: 'Suspend Target',
+        email: 'suspend.target@test.example.com',
+        password: 'Password123',
+        role: 'Sales Representative',
+      },
+    });
+    assert.equal(suspUserRes.status, 201);
+    const suspUserId = suspUserRes.json.data.user._id;
+
+    // Suspend & Reactivate
+    const suspendRes = await apiRequest(`/users/${suspUserId}/status`, {
+      method: 'PATCH',
+      token: tokens.admin,
+      body: { status: 'Suspended', reason: 'Policy review' },
+    });
+    assert.equal(suspendRes.status, 200);
+    assert.equal(suspendRes.json.data.user.status, 'Suspended');
+
+    const suspLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: 'suspend.target@test.example.com', password: 'Password123' },
+    });
+    assert.equal(suspLogin.status, 403);
+    assert.equal(suspLogin.json.error.code, 'ACCOUNT_SUSPENDED');
+
+    const reactivateRes = await apiRequest(`/users/${suspUserId}/status`, {
+      method: 'PATCH',
+      token: tokens.admin,
+      body: { status: 'Active' },
+    });
+    assert.equal(reactivateRes.status, 200);
+    assert.equal(reactivateRes.json.data.user.status, 'Active');
+  });
+
+  it('21. Profile preferences, self-role escalation rejection, sessions, and immutable Admin Audit Logs', async () => {
+    // Ordinary user updating profile works; role cannot be changed via profile
+    const profRes = await apiRequest('/profile', {
+      method: 'PATCH',
+      token: tokens.rep1,
+      body: { displayName: 'Rep One Display', bio: 'Jewellery ERP specialist', role: 'Admin' },
+    });
+    assert.equal(profRes.status, 200);
+    assert.equal(profRes.json.data.user.displayName, 'Rep One Display');
+    assert.equal(profRes.json.data.user.role, 'Sales Representative');
+
+    // Security alerts cannot be turned off via preferences
+    const prefRes = await apiRequest('/profile/preferences', {
+      method: 'PATCH',
+      token: tokens.rep1,
+      body: {
+        notificationPreferences: { securityAlerts: false, newLead: false },
+        appearancePreferences: { tableDensity: 'compact', defaultDateRange: '90d' },
+      },
+    });
+    assert.equal(prefRes.status, 200);
+    assert.equal(prefRes.json.data.notificationPreferences.securityAlerts, true);
+    assert.equal(prefRes.json.data.notificationPreferences.newLead, false);
+    assert.equal(prefRes.json.data.appearancePreferences.tableDensity, 'compact');
+
+    // Audit Logs accessible to Admin, rejected for non-Admin
+    const repAudit = await apiRequest('/admin/audit-logs', { token: tokens.rep1 });
+    assert.equal(repAudit.status, 403);
+
+    const adminAudit = await apiRequest('/admin/audit-logs', { token: tokens.admin });
+    assert.equal(adminAudit.status, 200);
+    assert.ok(adminAudit.json.data.items.length > 0);
+    const serialized = JSON.stringify(adminAudit.json.data.items);
+    assert.ok(!serialized.includes('Password123'));
+  });
+
+  it('22. Public signup saves requestedRole, blocks Admin selection, and exempts existing Admins from signup approval', async () => {
+    // Attempt requesting Admin role via public signup -> rejected 400
+    const adminReq = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Sneaky User',
+        email: 'sneaky@test.example.com',
+        password: 'Password123',
+        requestedRole: 'Admin',
+      },
+    });
+    assert.equal(adminReq.status, 400);
+
+    // Valid allowed requestedRole (Marketing Manager) stored cleanly as Pending Approval
+    const validReq = await apiRequest('/auth/register', {
+      method: 'POST',
+      body: {
+        name: 'Requested MM',
+        email: 'req.mm@test.example.com',
+        password: 'Password123',
+        companyName: 'Kundan Co',
+        requestedRole: 'Marketing Manager',
+      },
+    });
+    assert.equal(validReq.status, 201);
+    assert.equal(validReq.json.data.user.requestedRole, 'Marketing Manager');
+    assert.equal(validReq.json.data.user.status, 'Pending Approval');
+
+    // Existing Admin account in Pending Approval bypasses regular signup approval with valid password
+    const existingAdmin = await User.create({
+      name: 'Direct Admin',
+      username: 'directadmin',
+      email: 'direct.admin@test.example.com',
+      passwordHash: (await User.findById(users.admin._id).select('+passwordHash').lean()).passwordHash,
+      role: 'Admin',
+      status: 'Pending Approval',
+    });
+
+    // Wrong password for existing Admin is STILL rejected (401)
+    const badAdminLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: existingAdmin.email, password: 'WrongPassword99' },
+    });
+    assert.equal(badAdminLogin.status, 401);
+
+    // Valid password for existing Admin succeeds directly without regular approval
+    const okAdminLogin = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: { email: existingAdmin.email, password: 'Password123' },
+    });
+    assert.equal(okAdminLogin.status, 200);
+    assert.equal(okAdminLogin.json.data.user.role, 'Admin');
+    assert.equal(okAdminLogin.json.data.user.status, 'Active');
+    assert.equal(okAdminLogin.json.data.user.username, 'directadmin');
+  });
+
+  it('23. Demo Access request routes directly to responsible Admin, avoids Pending Approvals, and deduplicates notifications', async () => {
+    const submit1 = await apiRequest('/demo-requests', {
+      method: 'POST',
+      body: {
+        requesterName: 'Priya Shah',
+        email: 'priya.shah@enterprise.example.com',
+        companyName: 'Shah Bullion House',
+        phone: '+91 98200 77889',
+        message: 'Need a walkthrough for 25 sales reps.',
+      },
+    });
+    assert.equal(submit1.status, 201);
+    assert.equal(submit1.json.data.duplicate, false);
+    assert.equal(submit1.json.data.routedToAdmin, true);
+    // Private Admin email must not leak on public response
+    assert.ok(!JSON.stringify(submit1.json).includes('admin@test.example.com'));
+
+    // Duplicate submission does NOT create duplicate notification
+    const submit2 = await apiRequest('/demo-requests', {
+      method: 'POST',
+      body: {
+        requesterName: 'Priya Shah',
+        email: 'priya.shah@enterprise.example.com',
+        companyName: 'Shah Bullion House',
+        phone: '+91 98200 77889',
+        message: 'Need a walkthrough for 25 sales reps.',
+      },
+    });
+    assert.equal(submit2.status, 200);
+    assert.equal(submit2.json.data.duplicate, true);
+
+    // Must NOT appear in Pending Approvals
+    const approvalsRes = await apiRequest('/users/approvals', { token: tokens.admin });
+    assert.equal(approvalsRes.status, 200);
+    assert.ok(
+      !approvalsRes.json.data.items.some(
+        (u) => u.email === 'priya.shah@enterprise.example.com'
+      )
+    );
+
+    // Non-admin cannot view Demo Access requests
+    const repDemoRes = await apiRequest('/demo-requests', { token: tokens.rep1 });
+    assert.equal(repDemoRes.status, 403);
+
+    // Admin sees request with responsible Admin name & username
+    const adminDemoRes = await apiRequest('/demo-requests', { token: tokens.admin });
+    assert.equal(adminDemoRes.status, 200);
+    const reqItem = adminDemoRes.json.data.items.find(
+      (i) => i.email === 'priya.shah@enterprise.example.com'
+    );
+    assert.ok(reqItem);
+    assert.equal(reqItem.assignedAdminName, users.admin.name);
+    assert.ok(reqItem.assignedAdminUsername.length > 0);
+
+    // Admin received exactly 1 DEMO_ACCESS_REQUEST notification for this request
+    const notifRes = await apiRequest('/notifications', { token: tokens.admin });
+    const demoNotifs = notifRes.json.data.items.filter(
+      (n) =>
+        n.type === 'DEMO_ACCESS_REQUEST' &&
+        n.message.includes('priya.shah@enterprise.example.com')
+    );
+    assert.equal(demoNotifs.length, 1);
+    assert.ok(demoNotifs[0].title.includes(users.admin.name));
   });
 });

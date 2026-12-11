@@ -29,6 +29,9 @@ import { Select } from '@/components/ui/FormControls';
 import { AppTopbar } from '@/components/layout/AppTopbar';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
 import { LandingPage } from '@/features/landing/LandingPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ProfilePage } from '@/features/auth/ProfilePage';
+import { DemoRequestsTab } from '@/features/users/components/DemoRequestsTab';
 
 const mockUseAuth = vi.fn();
 const mockUseRealtime = vi.fn(() => ({
@@ -72,6 +75,15 @@ vi.mock('@/services/companies.api', () => ({
 vi.mock('@/services/users.api', () => ({
   usersApi: {
     list: (...args) => mockUsersList(...args),
+  },
+}));
+
+const mockDemoRequestsList = vi.fn();
+vi.mock('@/services/demoRequests.api', () => ({
+  demoRequestsApi: {
+    list: (...args) => mockDemoRequestsList(...args),
+    submit: vi.fn(),
+    updateStatus: vi.fn(),
   },
 }));
 
@@ -150,10 +162,8 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
       password: 'Demo@12345',
     });
 
-    await user.click(screen.getByRole('button', { name: /forgot password/i }));
-    expect(
-      screen.getByText(/password resets are handled by your marketpulse administrator/i)
-    ).toBeInTheDocument();
+    const forgotLink = screen.getByRole('link', { name: /forgot password/i });
+    expect(forgotLink).toHaveAttribute('href', '/forgot-password');
   });
 
   it('renders role-scoped sidebar navigation (Sales Rep hides Campaigns & User Management)', () => {
@@ -677,5 +687,121 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
     expect(
       screen.queryByRole('dialog', { name: /privacy & educational data notice/i })
     ).not.toBeInTheDocument();
+  });
+
+  it('validates RegisterPage fields and enters Pending Approval confirmation without auto-login', async () => {
+    const user = userEvent.setup();
+    const registerFn = vi.fn().mockResolvedValue({
+      pendingApproval: true,
+      user: { name: 'Riya Kapoor', email: 'riya@zaveri.example.com', status: 'Pending Approval' },
+    });
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: false,
+      register: registerFn,
+    });
+
+    render(
+      <ToastProvider>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={['/register']}>
+            <RegisterPage />
+          </MemoryRouter>
+        </ThemeProvider>
+      </ToastProvider>
+    );
+
+    await user.type(screen.getByLabelText(/full name/i), 'Riya Kapoor');
+    await user.type(screen.getByLabelText(/work email/i), 'riya@zaveri.example.com');
+    await user.type(screen.getByLabelText(/company name/i), 'Zaveri Jewels');
+    await user.type(screen.getByLabelText(/job title/i), 'Sales Ops');
+    await user.type(screen.getByLabelText(/department/i), 'Revenue');
+
+    // Open Requested Role dropdown -> verify Admin is NOT selectable, choose Sales Manager
+    await user.click(screen.getByRole('combobox', { name: /requested role/i }));
+    expect(screen.queryByRole('option', { name: /^admin$/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: /sales manager/i }));
+
+    await user.type(screen.getByLabelText(/^password/i), 'Password123');
+    await user.type(screen.getByLabelText(/confirm password/i), 'Password123');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: /submit registration for approval/i }));
+
+    expect(registerFn).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedRole: 'Sales Manager' })
+    );
+    expect(await screen.findByText(/registration pending approval/i)).toBeInTheDocument();
+    expect(screen.getByText(/riya@zaveri.example.com/i)).toBeInTheDocument();
+  });
+
+  it('displays DemoRequestsTab with receiving Admin name & username and no Approve/Reject user buttons', async () => {
+    mockDemoRequestsList.mockResolvedValue({
+      data: {
+        responsibleAdmin: { _id: 'a1', name: 'Aarav Mehta', username: 'admin' },
+        items: [
+          {
+            _id: 'dr1',
+            requesterName: 'Priya Shah',
+            email: 'priya@shah.example.com',
+            companyName: 'Shah Jewels',
+            phone: '+91 98200 77889',
+            message: 'Want live walkthrough',
+            status: 'New',
+            assignedAdminName: 'Aarav Mehta',
+            assignedAdminUsername: 'admin',
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      },
+      meta: { pagination: { page: 1, totalPages: 1, totalItems: 1 } },
+    });
+
+    render(
+      <ToastProvider>
+        <ThemeProvider>
+          <MemoryRouter>
+            <DemoRequestsTab />
+          </MemoryRouter>
+        </ThemeProvider>
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('Priya Shah')).toBeInTheDocument();
+    expect(screen.getAllByText('Aarav Mehta').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/@admin/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^approve$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^reject$/i })).not.toBeInTheDocument();
+  });
+
+  it('renders redesigned ProfilePage tabs with read-only role and security/notifications settings', async () => {
+    const user = userEvent.setup();
+    mockUseAuth.mockReturnValue({
+      user: {
+        _id: 'u-prof',
+        name: 'Vikram Singh',
+        email: 'vikram@marketpulse.example.com',
+        role: 'Sales Representative',
+        status: 'Active',
+        emailVerified: true,
+        notificationPreferences: { securityAlerts: true, newLead: true },
+        appearancePreferences: { theme: 'light', defaultDateRange: '30d', tableDensity: 'comfortable' },
+      },
+      setUser: vi.fn(),
+      initializing: false,
+      logout: vi.fn(),
+    });
+
+    render(
+      <ToastProvider>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={['/profile']}>
+            <ProfilePage />
+          </MemoryRouter>
+        </ThemeProvider>
+      </ToastProvider>
+    );
+
+    expect(screen.getByText(/assigned role \(read-only\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^notifications$/i }));
+    expect(screen.getByText(/security alerts \(required\)/i)).toBeInTheDocument();
   });
 });

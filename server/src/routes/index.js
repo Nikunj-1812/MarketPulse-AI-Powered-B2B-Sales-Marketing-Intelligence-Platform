@@ -22,6 +22,10 @@ import campaignRoutes from '../modules/campaigns/campaign.routes.js';
 import taskRoutes from '../modules/tasks/task.routes.js';
 import notificationRoutes from '../modules/notifications/notification.routes.js';
 import analyticsRoutes from '../modules/analytics/analytics.routes.js';
+import teamRoutes from '../modules/teams/team.routes.js';
+import profileRoutes from '../modules/profile/profile.routes.js';
+import auditRoutes from '../modules/audit/audit.routes.js';
+import demoRequestRoutes from '../modules/demoRequests/demoRequest.routes.js';
 
 const DEFAULT_BROCHURE_CONTENT = `====================================================================
 AURUM ERP — CLOUD ERP FOR JEWELLERY MANUFACTURERS, WHOLESALERS & RETAILERS
@@ -124,6 +128,10 @@ export function createApiRouter() {
   router.use('/tasks', taskRoutes);
   router.use('/notifications', notificationRoutes);
   router.use('/analytics', analyticsRoutes);
+  router.use('/teams', teamRoutes);
+  router.use('/profile', profileRoutes);
+  router.use('/admin', auditRoutes);
+  router.use('/demo-requests', demoRequestRoutes);
 
   return router;
 }

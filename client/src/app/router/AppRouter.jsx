@@ -7,6 +7,8 @@ import { AppErrorBoundary } from '@/components/ui/AppErrorBoundary';
 import { KpiGridSkeleton } from '@/components/ui/Skeletons';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ActivateAccountPage } from '@/features/auth/ActivateAccountPage';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import {
   AccessDeniedPage,
   NotFoundPage,
@@ -90,6 +92,9 @@ export function AppRouter() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/activate" element={<ActivateAccountPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ForgotPasswordPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
