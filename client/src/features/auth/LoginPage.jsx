@@ -30,8 +30,7 @@ export function LoginPage() {
   const [selectedDemoRole, setSelectedDemoRole] = useState('');
   const [demoLoadingRole, setDemoLoadingRole] = useState('');
 
-  const showDemoAccess =
-    import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+  const showDemoAccess = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== 'false';
 
   const {
     register,
