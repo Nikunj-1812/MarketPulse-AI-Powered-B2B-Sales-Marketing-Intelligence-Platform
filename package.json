@@ -11,15 +11,17 @@
     "dev:demo": "npm --prefix demo-website run dev",
     "start:server": "npm --prefix server run start",
     "seed": "npm --prefix server run seed",
-    "test": "npm --prefix server test && npm --prefix client test",
+    "test": "npm --prefix server test && npm --prefix client test && npm --prefix demo-website test",
     "test:server": "npm --prefix server test",
     "test:client": "npm --prefix client test",
+    "test:demo": "npm --prefix demo-website test",
     "build": "npm --prefix client run build && npm --prefix demo-website run build",
     "build:client": "npm --prefix client run build",
     "build:demo": "npm --prefix demo-website run build",
     "lint": "npm --prefix server run lint && npm --prefix client run lint && npm --prefix demo-website run lint"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "playwright-core": "^1.66.0"
   }
 }

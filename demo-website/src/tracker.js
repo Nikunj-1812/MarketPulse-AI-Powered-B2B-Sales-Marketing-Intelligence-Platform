@@ -124,7 +124,11 @@ export async function sendTrackingEvent({
   try {
     const res = await fetch(`${API_URL}/activities`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'MarketPulseClient',
+      },
       body: JSON.stringify({
         demoVisitorKey,
         visitorId,

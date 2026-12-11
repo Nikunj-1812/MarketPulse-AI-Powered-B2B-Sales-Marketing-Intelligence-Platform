@@ -47,6 +47,7 @@ pnpm-debug.log*
 !README.md
 !CHANGELOG.md
 !AUDIT_REPORT.md
+!MARKETPULSE_FINAL_ENGINEERING_AUDIT_REPORT.md
 !docs/**/*.md
 
 # IDE
