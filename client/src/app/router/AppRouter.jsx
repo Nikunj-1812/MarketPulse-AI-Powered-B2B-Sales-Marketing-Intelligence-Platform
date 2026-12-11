@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ROLES } from '@/lib/constants';
 import { ProtectedRoute } from './ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -12,6 +12,11 @@ import {
   NotFoundPage,
 } from '@/features/shared/SystemPages';
 
+const LandingPage = lazy(() =>
+  import('@/features/landing/LandingPage').then((m) => ({
+    default: m.LandingPage,
+  }))
+);
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({
     default: m.DashboardPage,
@@ -82,12 +87,12 @@ export function AppRouter() {
       <AppErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/companies" element={<CompaniesPage />} />
               <Route path="/companies/:id" element={<CompanyDetailsPage />} />

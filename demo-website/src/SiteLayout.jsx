@@ -2,15 +2,27 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Activity,
+  ArrowRight,
+  Check,
   Download,
   ExternalLink,
   Gem,
+  Menu,
   Moon,
   RotateCw,
   Sun,
+  X,
 } from 'lucide-react';
 import { useDemoTracker } from './DemoTrackingContext';
 import { triggerBrochureDownload } from './tracker';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/product', label: 'Product' },
+  { to: '/pricing', label: 'Pricing' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
 
 export function SiteLayout({ children }) {
   const [isDark, setIsDark] = useState(() => {
@@ -20,6 +32,8 @@ export function SiteLayout({ children }) {
       return false;
     }
   });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [brochureDownloaded, setBrochureDownloaded] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -31,6 +45,16 @@ export function SiteLayout({ children }) {
       // Ignore storage errors
     }
   }, [isDark]);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const {
     companies,
     selectedKey,
@@ -45,33 +69,37 @@ export function SiteLayout({ children }) {
   const appUrl =
     import.meta.env.VITE_MARKETPULSE_APP_URL || 'http://localhost:5173';
 
-  const handleBrochure = () => {
-    triggerBrochureDownload(selectedKey, (data, label) => {
+  const handleBrochure = async () => {
+    const res = await triggerBrochureDownload(selectedKey, (data, label) => {
       applyCompanyUpdate(data?.company, label);
     });
+    if (res?.ok) {
+      setBrochureDownloaded(true);
+      window.setTimeout(() => setBrochureDownloaded(false), 2600);
+    }
   };
 
   return (
-    <div className="flex min-h-screen flex-col">
-      {/* Educational Demo Visitor Association Bar */}
+    <div className="flex min-h-screen flex-col bg-paper text-obsidian">
+      {/* Transparent Educational Demo Visitor Identity Bar */}
       <div className="border-b border-stone-line bg-elevated px-4 py-2 text-xs text-obsidian">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Activity className="h-3.5 w-3.5 text-graphite" aria-hidden="true" />
             <span className="font-semibold">
-              Educational Demo Visitor Identity:
+              Demo Visitor Identity:
             </span>
 
             {offlineMode ? (
-              <span className="rounded bg-card border border-stone-line px-2 py-0.5 text-[11px] font-medium">
-                Tracker Offline (Public Site Still Active)
+              <span className="rounded-md border border-stone-line bg-card px-2 py-0.5 text-[11px] font-medium text-graphite">
+                Tracker Offline (Storefront Active)
               </span>
             ) : (
               <select
                 aria-label="Select simulated company identity for MarketPulse tracking"
                 value={selectedKey}
                 onChange={(e) => handleSelectCompany(e.target.value)}
-                className="rounded-md border border-stone-line bg-card px-2 py-1 text-xs font-medium text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+                className="rounded-md border border-stone-line bg-card px-2.5 py-1 text-xs font-medium text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite"
               >
                 {companies.map((c) => (
                   <option key={c.demoVisitorKey} value={c.demoVisitorKey}>
@@ -82,16 +110,16 @@ export function SiteLayout({ children }) {
             )}
 
             {selectedCompany ? (
-              <span className="rounded-md border border-stone-line bg-card px-2 py-0.5 font-semibold">
-                Intent: {selectedCompany.intentScore}/100 ({selectedCompany.intentLevel})
+              <span className="rounded-md border border-stone-line bg-card px-2.5 py-0.5 font-mono text-[11px] font-semibold text-obsidian">
+                Intent: {selectedCompany.intentScore}/100 · {selectedCompany.intentLevel}
               </span>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {lastSignal ? (
-              <span className="text-[11px] text-graphite">
-                Last tracked: <strong className="text-obsidian">{lastSignal}</strong>
+              <span className="hidden sm:inline text-[11px] text-graphite">
+                Last signal: <strong className="text-obsidian">{lastSignal}</strong>
               </span>
             ) : null}
 
@@ -99,7 +127,7 @@ export function SiteLayout({ children }) {
               type="button"
               onClick={simulateRepeatVisit}
               disabled={offlineMode || !selectedKey}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-stone-line bg-card px-2.5 py-1 text-[11px] font-semibold text-obsidian hover:bg-paper disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-stone-line bg-card px-2.5 py-1 text-[11px] font-semibold text-obsidian transition-colors hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCw className="h-3 w-3" />
               Simulate Return Visit (+10)
@@ -113,48 +141,47 @@ export function SiteLayout({ children }) {
               }
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-obsidian hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-obsidian underline-offset-2 hover:underline"
             >
-              <span>View in MarketPulse</span>
+              <span>Inspect in MarketPulse</span>
               <ExternalLink className="h-3 w-3" />
             </a>
           </div>
         </div>
       </div>
 
-      {/* Public Jewellery ERP Navigation */}
-      <header className="border-b border-stone-line bg-card">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5">
+      {/* Main Commercial SaaS Navigation */}
+      <header className="sticky top-0 z-30 border-b border-stone-line bg-card/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite"
+          >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian text-obsidian-contrast">
-              <Gem className="h-5 w-5" aria-hidden="true" />
+              <Gem className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <span className="block text-base font-bold tracking-tight text-obsidian">
+              <span className="block text-sm font-bold tracking-tight text-obsidian sm:text-base">
                 AurumERP
               </span>
-              <span className="block text-[11px] text-graphite">
-                Jewellery Manufacturing &amp; Retail Cloud
+              <span className="block text-[10px] font-medium uppercase tracking-wider text-graphite">
+                Jewellery Cloud ERP
               </span>
             </div>
           </Link>
 
-          <nav aria-label="Primary" className="hidden items-center gap-6 text-sm font-medium md:flex">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/product', label: 'Product' },
-              { to: '/pricing', label: 'Pricing' },
-              { to: '/about', label: 'About' },
-              { to: '/contact', label: 'Contact' },
-            ].map((link) => (
+          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+            {NAV_ITEMS.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
-                end={link.to === '/'}
+                end={link.end}
                 className={({ isActive }) =>
-                  isActive
-                    ? 'font-semibold text-gold-accent'
-                    : 'text-graphite hover:text-obsidian'
+                  `rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite ${
+                    isActive
+                      ? 'bg-elevated font-semibold text-obsidian'
+                      : 'text-graphite hover:bg-elevated/60 hover:text-obsidian'
+                  }`
                 }
               >
                 {link.label}
@@ -162,55 +189,171 @@ export function SiteLayout({ children }) {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="hidden items-center gap-2.5 md:flex">
             <button
               type="button"
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               onClick={() => setIsDark((v) => !v)}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-stone-line bg-card text-graphite transition hover:bg-elevated hover:text-obsidian"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-stone-line bg-card text-graphite transition hover:bg-elevated hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-obsidian" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleBrochure}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-stone-line bg-card px-3 text-xs font-semibold text-obsidian transition hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite"
+            >
+              {brochureDownloaded ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-obsidian" />
+                  <span>Brochure Saved</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5 text-graphite" />
+                  <span>Brochure</span>
+                </>
+              )}
+            </button>
+
+            <Link
+              to="/contact"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-obsidian px-4 text-xs font-semibold text-obsidian-contrast transition hover:bg-obsidian-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-graphite"
+            >
+              <span>Book Demo</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {/* Mobile Menu Trigger */}
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={() => setIsDark((v) => !v)}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-stone-line bg-card text-graphite"
             >
               {isDark ? <Sun className="h-4 w-4 text-obsidian" /> : <Moon className="h-4 w-4" />}
             </button>
             <button
               type="button"
-              onClick={handleBrochure}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-line bg-card px-3 py-2 text-xs font-semibold text-obsidian transition hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-stone-line bg-card text-obsidian"
             >
-              <Download className="h-3.5 w-3.5 text-graphite" />
-              Download Brochure
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <Link
-              to="/contact"
-              className="rounded-lg bg-obsidian px-3.5 py-2 text-xs font-semibold text-obsidian-contrast transition hover:bg-obsidian-hover"
-            >
-              Book ERP Demo
-            </Link>
           </div>
         </div>
 
-        {/* Mobile quick nav */}
-        <nav aria-label="Mobile navigation" className="flex flex-wrap gap-4 border-t border-stone-line px-4 py-2 text-xs font-medium md:hidden">
-          <NavLink to="/" end className="text-graphite hover:text-obsidian">Home</NavLink>
-          <NavLink to="/product" className="text-graphite hover:text-obsidian">Product</NavLink>
-          <NavLink to="/pricing" className="text-graphite hover:text-obsidian">Pricing</NavLink>
-          <NavLink to="/about" className="text-graphite hover:text-obsidian">About</NavLink>
-          <NavLink to="/contact" className="text-graphite hover:text-obsidian">Contact</NavLink>
-        </nav>
+        {/* Accessible Mobile Drawer */}
+        {mobileOpen && (
+          <div className="border-t border-stone-line bg-card px-4 pb-5 pt-3 shadow-lg md:hidden">
+            <nav aria-label="Mobile navigation" className="flex flex-col space-y-1">
+              {NAV_ITEMS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.end}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `rounded-lg px-3 py-2.5 text-sm font-medium ${
+                      isActive
+                        ? 'bg-elevated font-semibold text-obsidian'
+                        : 'text-graphite hover:bg-elevated/60 hover:text-obsidian'
+                    }`
+                  }
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="mt-4 flex flex-col gap-2 border-t border-stone-line pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  handleBrochure();
+                  setMobileOpen(false);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-stone-line bg-card px-4 py-2.5 text-xs font-semibold text-obsidian"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download ERP Brochure
+              </button>
+              <Link
+                to="/contact"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-obsidian px-4 py-2.5 text-xs font-semibold text-obsidian-contrast"
+              >
+                Book ERP Demo
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-stone-line bg-card py-8 text-xs text-graphite">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
-          <div>
-            <strong className="text-obsidian">AurumERP</strong> — Fictional B2B
-            Jewellery ERP Demonstration Website for MarketPulse ABM Tracking.
+      {/* Commercial Footer */}
+      <footer className="border-t border-stone-line bg-card py-12 text-xs text-graphite">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 border-b border-stone-line pb-10 md:grid-cols-12">
+            <div className="md:col-span-5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-obsidian text-obsidian-contrast">
+                  <Gem className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <span className="text-sm font-bold text-obsidian">AurumERP</span>
+              </div>
+              <p className="mt-3 max-w-sm text-xs leading-relaxed text-graphite">
+                Specialized Cloud ERP for jewellery manufacturers, bullion &amp; diamond
+                wholesalers, and multi-branch retailers. Connected live to MarketPulse
+                B2B Sales &amp; Marketing Intelligence.
+              </p>
+            </div>
+
+            <div className="md:col-span-3">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-obsidian">
+                Storefront
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {NAV_ITEMS.map((item) => (
+                  <li key={item.to}>
+                    <Link to={item.to} className="hover:text-obsidian transition-colors">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="md:col-span-4">
+              <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-obsidian">
+                MarketPulse Integration
+              </h3>
+              <p className="mt-3 leading-relaxed text-graphite">
+                Educational ABM storefront. Page views, brochure downloads, return
+                sessions, and enquiries transmit transparent signals using the simulated
+                company selector above — never covert IP identification.
+              </p>
+              <a
+                href={appUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex items-center gap-1 font-semibold text-obsidian hover:underline"
+              >
+                <span>Open MarketPulse Platform</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
           </div>
-          <div className="flex gap-4">
-            <Link to="/product" className="hover:underline">Product</Link>
-            <Link to="/pricing" className="hover:underline">Pricing</Link>
-            <Link to="/about" className="hover:underline">About</Link>
-            <Link to="/contact" className="hover:underline">Contact</Link>
+
+          <div className="mt-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <p>© {new Date().getFullYear()} AurumERP · MarketPulse Educational Demo Storefront.</p>
+            <p className="font-mono text-[11px]">Build. Analyze. Prioritize. Convert.</p>
           </div>
         </div>
       </footer>

@@ -4,6 +4,15 @@ const VISITOR_STORAGE_KEY = 'aurum_demo_visitor_id';
 const SESSION_STORAGE_KEY = 'aurum_demo_session_id';
 const COMPANY_KEY_STORAGE = 'aurum_demo_company_key';
 
+// In-memory deduplication guard prevents React 19 StrictMode double-renders
+// from firing duplicate page-view requests within the same active session.
+const PAGE_VIEW_EVENTS = new Set([
+  'HOMEPAGE_VISIT',
+  'PRODUCT_PAGE_VISIT',
+  'PRICING_PAGE_VISIT',
+]);
+const sentPageKeys = new Set();
+
 function randomId(prefix) {
   const rand =
     typeof crypto !== 'undefined' && crypto.randomUUID
@@ -40,6 +49,7 @@ export function getOrCreateSessionId() {
 
 export function startNewDemoSession() {
   const next = randomId('sess');
+  sentPageKeys.clear();
   try {
     sessionStorage.setItem(SESSION_STORAGE_KEY, next);
   } catch {
@@ -93,11 +103,23 @@ export async function sendTrackingEvent({
 
   const activeSession = sessionId || getOrCreateSessionId();
   const visitorId = getOrCreateVisitorId();
+  const isPageView = PAGE_VIEW_EVENTS.has(eventType);
+
+  const deterministicKey = `${demoVisitorKey}:${activeSession}:${eventType}:${page}`;
+  if (isPageView && !idempotencyKey) {
+    if (sentPageKeys.has(deterministicKey)) {
+      return { ok: true, deduped: true };
+    }
+    sentPageKeys.add(deterministicKey);
+  }
+
   const key =
     idempotencyKey ||
-    `${demoVisitorKey}:${activeSession}:${eventType}:${page}:${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 7)}`;
+    (isPageView
+      ? deterministicKey
+      : `${deterministicKey}:${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`);
 
   try {
     const res = await fetch(`${API_URL}/activities`, {
@@ -115,49 +137,80 @@ export async function sendTrackingEvent({
     });
 
     if (!res.ok) {
+      if (isPageView) sentPageKeys.delete(deterministicKey);
       return { ok: false, status: res.status };
     }
 
     const json = await res.json();
     return { ok: true, data: json.data };
   } catch {
+    if (isPageView) sentPageKeys.delete(deterministicKey);
     return { ok: false, offline: true };
   }
 }
 
+let brochureInFlight = false;
+
 export async function triggerBrochureDownload(demoVisitorKey, onTracked) {
-  const trackResult = await sendTrackingEvent({
-    demoVisitorKey,
-    eventType: 'BROCHURE_DOWNLOAD',
-    page: '/brochure',
-    metadata: { brochure: 'AurumERP-Jewellery-Product-Brochure' },
-  });
+  if (brochureInFlight) return { ok: false, busy: true };
+  brochureInFlight = true;
 
-  if (onTracked && trackResult.ok) {
-    onTracked(trackResult.data, 'BROCHURE_DOWNLOAD (+15)');
-  }
-
-  // Attempt backend brochure download; fall back to client blob so brochure always downloads
   try {
-    const res = await fetch(`${API_URL}/brochure/download`);
-    if (!res.ok) throw new Error('Fallback to client brochure');
-    const blob = await res.blob();
-    downloadBlob(blob, 'AurumERP-Jewellery-Product-Brochure.txt');
-  } catch {
-    const fallbackText =
-      'AurumERP — Fine-Metal, Hallmarking & Retail POS Cloud ERP Brochure (Educational Demo Copy)\n';
-    const blob = new Blob([fallbackText], { type: 'text/plain;charset=utf-8' });
-    downloadBlob(blob, 'AurumERP-Jewellery-Product-Brochure.txt');
+    const trackResult = await sendTrackingEvent({
+      demoVisitorKey,
+      eventType: 'BROCHURE_DOWNLOAD',
+      page: '/brochure',
+      metadata: { brochure: 'AurumERP-Jewellery-Product-Brochure' },
+    });
+
+    if (onTracked && trackResult.ok) {
+      onTracked(trackResult.data, 'Brochure Download (+15)');
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/brochure/download`);
+      if (!res.ok) throw new Error('Fallback to client brochure');
+      const contentType = res.headers.get('content-type') || '';
+      const isPdf = contentType.includes('application/pdf');
+      const filename = isPdf
+        ? 'AurumERP-Jewellery-Product-Brochure.pdf'
+        : 'AurumERP-Jewellery-Product-Brochure.txt';
+      const blob = await res.blob();
+      downloadBlob(blob, filename);
+      return { ok: true, filename, tracked: trackResult.ok };
+    } catch {
+      const fallbackText = [
+        'AURUM ERP — CLOUD ERP FOR JEWELLERY MANUFACTURERS, WHOLESALERS & RETAILERS',
+        'Product Architecture & Capability Brochure (Educational Demo Copy)',
+        '---------------------------------------------------------------------------',
+        '1. Karat & Fine-Metal Purity Accounting (14K, 18K, 22K, 24K, Platinum)',
+        '2. Karigar Job-Work, Casting Trees & Dust Recovery Controls',
+        '3. BIS Hallmarking HUID Compliance & GST Retail POS Billing',
+        '4. RFID Tray Stocktake & Multi-Branch Vault Reconciliation',
+        '',
+        'Powered by MarketPulse B2B Sales & Marketing Intelligence Platform',
+      ].join('\n');
+      const blob = new Blob([fallbackText], { type: 'text/plain;charset=utf-8' });
+      downloadBlob(blob, 'AurumERP-Jewellery-Product-Brochure.txt');
+      return {
+        ok: true,
+        filename: 'AurumERP-Jewellery-Product-Brochure.txt',
+        tracked: trackResult.ok,
+        fallback: true,
+      };
+    }
+  } finally {
+    brochureInFlight = false;
   }
 }
 
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

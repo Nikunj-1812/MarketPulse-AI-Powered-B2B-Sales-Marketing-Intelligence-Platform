@@ -1,4 +1,5 @@
 import { env } from './env.js';
+import { AppError } from '../shared/errors/AppError.js';
 
 export const corsOptions = {
   origin(origin, callback) {
@@ -10,7 +11,13 @@ export const corsOptions = {
       return callback(null, true);
     }
 
-    return callback(new Error(`Origin ${origin} is not permitted by CORS policy`));
+    return callback(
+      new AppError(
+        `Origin ${origin} is not permitted by CORS policy`,
+        403,
+        'CORS_ORIGIN_DENIED'
+      )
+    );
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

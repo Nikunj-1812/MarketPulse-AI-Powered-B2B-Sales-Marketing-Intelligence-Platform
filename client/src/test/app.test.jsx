@@ -28,6 +28,7 @@ import { NotificationDropdown } from '@/components/layout/NotificationDropdown';
 import { Select } from '@/components/ui/FormControls';
 import { AppTopbar } from '@/components/layout/AppTopbar';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
+import { LandingPage } from '@/features/landing/LandingPage';
 
 const mockUseAuth = vi.fn();
 const mockUseRealtime = vi.fn(() => ({
@@ -633,5 +634,48 @@ describe('MarketPulse Frontend Component & RBAC Navigation Tests', () => {
     expect(mockCompaniesList).toHaveBeenLastCalledWith(
       expect.objectContaining({ intentLevel: 'High', page: 1 })
     );
+  });
+
+  it('renders MarketPulse public LandingPage sections, sample showcase tabs, and legal notice modal', async () => {
+    const user = userEvent.setup();
+    mockUseAuth.mockReturnValue({
+      user: null,
+      isAuthenticated: false,
+      initializing: false,
+    });
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <LandingPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1 })
+    ).toHaveTextContent(/TURN\s+BUYING\s+SIGNALS\s+INTO\s+BUSINESS\s+GROWTH\./i);
+
+    expect(screen.getAllByRole('link', { name: /login/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /get started/i }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Sample \/ Demonstration Workspace Preview/i)).toBeInTheDocument();
+
+    // Select a different module in the Platform Architecture inspector
+    await user.click(screen.getByRole('button', { name: /explainable 0–100 scoring/i }));
+    expect(screen.getByText(/04 \/ 08/)).toBeInTheDocument();
+
+    // Switch Workspace Showcase tab
+    await user.click(screen.getByRole('tab', { name: /intent breakdown/i }));
+    expect(screen.getByText(/Pricing page evaluated/i)).toBeInTheDocument();
+
+    // Open and close Privacy Policy modal
+    await user.click(screen.getByRole('button', { name: /privacy policy/i }));
+    expect(
+      screen.getByRole('dialog', { name: /privacy & educational data notice/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close modal/i }));
+    expect(
+      screen.queryByRole('dialog', { name: /privacy & educational data notice/i })
+    ).not.toBeInTheDocument();
   });
 });

@@ -5,7 +5,10 @@ import { env } from '../config/env.js';
 import { upload } from '../config/upload.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { ROLES, requireRoles } from '../middleware/rbac.middleware.js';
-import { sensitiveWriteRateLimiter } from '../middleware/rateLimiter.js';
+import {
+  sensitiveWriteRateLimiter,
+  trackerRateLimiter,
+} from '../middleware/rateLimiter.js';
 import { checkDatabaseHealth } from '../database/connect.js';
 import { sendSuccess } from '../shared/utils/apiResponse.js';
 
@@ -71,7 +74,7 @@ export function createApiRouter() {
   );
 
   // Public downloadable ERP brochure for the Demo Jewellery ERP Website
-  router.get('/brochure/download', (_req, res) => {
+  router.get('/brochure/download', trackerRateLimiter, (_req, res) => {
     const customPdf = path.resolve(env.serverRoot, env.UPLOAD_DIR, 'aurum-erp-brochure.pdf');
     if (fs.existsSync(customPdf)) {
       return res.download(customPdf, 'AurumERP-Jewellery-Product-Brochure.pdf');
